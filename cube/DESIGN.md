@@ -24,7 +24,7 @@
 
 - `<div id="reading-progress"></div>`
 - 标准 header（Cube logo + 标题 + 副标题 + badges）
-- 标准分组导航（`nav-groups` 内 5 个分组 + 首页）
+- 标准分组导航（`nav-groups` 内 5 个学习分组 + 首页，最右侧「更新日志」分组）
 - `page-hero`（含 badge、h1、导语、page-meta）
 - `toc`（本节导航，锚点指向各 section）
 - 多个 `<section class="concept-section" id="...">`
@@ -203,12 +203,15 @@ kubectl get pods -n cube-system</code></pre>
 
 每页 `page-hero` 的 badge 写对应章节号；`page-meta` 标注预计阅读时间、难度、覆盖的官方页面数。
 
+「更新日志」是独立于 01–15 章的附录分组，放在导航最右侧。每个版本一个页面（`changelog-0.9.0.html` 等），页内包含版本定位、核心特性、增强、修复、升级边界与自测；`navigation.js` 的 `CHANGELOG_PAGES` 负责版本页的上下页顺序（较新版本 / 较早版本），`GROUPS` 负责移动端导航与高亮。新增版本时同步所有页面的导航下拉项，旧版本页保留为历史对照。
+
 ## 7. 质量检查清单
 
 - [ ] 所有命令可复制，参数与默认值准确。
 - [ ] 表格没有超宽溢出（外层有 `.table-wrap`）。
 - [ ] 每页有 TOC，锚点与 section id 一一对应。
-- [ ] 每页有上一节/下一节（由 `#page-pager` 自动生成）。
+- [ ] 每页有上一节/下一节（由 `#page-pager` 自动生成，首尾页可缺一侧）。
 - [ ] 没有外部资源请求。
+- [ ] 版本页导航在 320px 宽度不横向溢出，上下页指向正确的较新 / 较早版本。
 - [ ] 中文标点统一，代码内保持原样。
 - [ ] 至少一张表、一张图、一个易错点区块、一个记忆卡片/自测。

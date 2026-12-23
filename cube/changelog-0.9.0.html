@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>更新日志 · v0.9.0 | CubeSandbox 学习指南</title>
+    <meta name="description" content="CubeSandbox v0.9.0 更新日志：Cubestor、跨节点故障恢复、动态规格、Volume 热挂载、CLM 移除与 OTel 全链路追踪。">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4L58 18L32 32L6 18Z' fill='%238BB8E8'/%3E%3Cpath d='M6 18L32 32V60L6 46Z' fill='%2339619B'/%3E%3Cpath d='M58 18L32 32V60L58 46Z' fill='%235D99D4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script src="navigation.js" defer></script>
+</head>
+<body>
+    <div id="reading-progress"></div>
+
+    <header>
+        <div class="container">
+            <h1>
+                <svg class="cube-logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" fill="#8BB8E8"/>
+                    <path d="M6 18L32 32V60L6 46V18Z" fill="#39619B"/>
+                    <path d="M58 18L32 32V60L58 46V18Z" fill="#5D99D4"/>
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" stroke="#E9EEF6" stroke-opacity=".55" stroke-width="1.2"/>
+                    <path d="M32 32V60M6 18L32 32L58 18" stroke="#E9EEF6" stroke-opacity=".35" stroke-width="1.2"/>
+                </svg>
+                <span>更新日志 · v0.9.0</span>
+            </h1>
+            <p class="subtitle">221 个 PR、59 位贡献者：v0.9.0 把 Cubestor、跨节点故障恢复、创建时动态规格、生命周期简化与 OTel 全链路追踪一起推到生产基线。</p>
+            <div class="header-badges">
+                <span class="badge badge-outline">CubeSandbox 学习指南</span>
+                <span class="badge badge-outline">v0.9.0 · 2026-12-11</span>
+                <span class="badge badge-outline">221 PRs · 59 位贡献者</span>
+            </div>
+        </div>
+    </header>
+
+    <div id="navigation-container">
+        <nav class="main-nav" id="main-nav">
+            <div class="nav-container">
+                <div class="nav-mobile">
+                    <button class="nav-menu-btn" id="nav-menu-btn" aria-label="打开导航菜单" aria-expanded="false">
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                    </button>
+                    <span class="nav-current-page" id="nav-current-page">v0.9.0</span>
+                </div>
+                <div class="nav-groups">
+                    <a class="nav-home" href="index.html">首页</a>
+                    <div class="nav-group" data-group="入门">
+                        <button class="nav-group-btn" aria-expanded="false">入门</button>
+                        <div class="nav-dropdown">
+                            <a href="intro.html"><span>入门与快速开始</span><span class="nav-num">01</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="部署">
+                        <button class="nav-group-btn" aria-expanded="false">部署</button>
+                        <div class="nav-dropdown">
+                            <a href="deploy-basic.html"><span>部署基础</span><span class="nav-num">02</span></a>
+                            <a href="k8s.html"><span>Kubernetes 部署</span><span class="nav-num">03</span></a>
+                            <a href="deploy-cloud.html"><span>云上与离线部署</span><span class="nav-num">04</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="核心概念">
+                        <button class="nav-group-btn" aria-expanded="false">核心概念</button>
+                        <div class="nav-dropdown">
+                            <a href="concepts.html"><span>生命周期与 QoS</span><span class="nav-num">05</span></a>
+                            <a href="snapshots.html"><span>快照与跨机迁移</span><span class="nav-num">06</span></a>
+                            <a href="templates.html"><span>模板与镜像</span><span class="nav-num">07</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="开发接入">
+                        <button class="nav-group-btn" aria-expanded="false">开发接入</button>
+                        <div class="nav-dropdown">
+                            <a href="tutorials.html"><span>教程与 SDK</span><span class="nav-num">08</span></a>
+                            <a href="network.html"><span>网络策略</span><span class="nav-num">09</span></a>
+                            <a href="security.html"><span>安全与鉴权</span><span class="nav-num">10</span></a>
+                            <a href="storage.html"><span>存储 Volume</span><span class="nav-num">11</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="运维与观测">
+                        <button class="nav-group-btn" aria-expanded="false">运维与观测</button>
+                        <div class="nav-dropdown">
+                            <a href="operations.html"><span>管理与运维</span><span class="nav-num">12</span></a>
+                            <a href="observability.html"><span>可观测性</span><span class="nav-num">13</span></a>
+                            <a href="metrics.html"><span>指标与性能</span><span class="nav-num">14</span></a>
+                            <a href="troubleshooting.html"><span>故障排查</span><span class="nav-num">15</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="更新日志">
+                        <button class="nav-group-btn" aria-expanded="false">更新日志</button>
+                        <div class="nav-dropdown">
+                            <a href="changelog-0.9.0.html"><span>v0.9.0 · 当前版本</span><span class="nav-num">12-11</span></a>
+                            <a href="changelog-0.8.0.html"><span>v0.8.0 · 跨机与可观测</span><span class="nav-num">11-12</span></a>
+                            <a href="changelog-0.7.0.html"><span>v0.7.0 · 跨机与多版本</span><span class="nav-num">08-28</span></a>
+                            <a href="changelog-0.6.0.html"><span>v0.6.0 · K8s 与 Volume</span><span class="nav-num">07-24</span></a>
+                            <a href="changelog-0.5.0.html"><span>v0.5.0 · AutoPause 与 ARM</span><span class="nav-num">07-03</span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-mobile-panel" id="nav-mobile-panel"></div>
+            </div>
+        </nav>
+    </div>
+
+    <main>
+        <div class="container">
+            <div class="page-hero">
+                <span class="badge badge-primary">更新日志</span>
+                <h1>Cubestor、跨节点恢复与动态规格</h1>
+                <p>v0.9.0 是 v1.0.0 GA 前的重要大版本。它不再只证明「沙箱可以跨机」，而是回答「跨机之后怎么稳定运行」：存储要接近本地盘、节点故障要能恢复、同一镜像要能按需规格化、生命周期组件要能少运维。</p>
+                <div class="page-meta">
+                    <span>📅 2026-12-11</span>
+                    <span>📦 221 PRs · 59 位贡献者</span>
+                    <span>🎯 存储、恢复、规格与可观测性一起换代</span>
+                </div>
+                <p class="page-meta" style="margin-top:.75rem"><span>来源：<a href="https://cubesandbox.com/zh/changelog/v0.9.0" target="_blank" rel="noopener">官方 v0.9.0 Changelog</a> · <a href="https://github.com/TencentCloud/CubeSandbox/releases/tag/v0.9.0" target="_blank" rel="noopener">GitHub Release</a>；本页为学习站二次整理，细节以官方发布说明为准。</span></p>
+            </div>
+
+            <div class="toc">
+                <h3>本页导航</h3>
+                <ul>
+                        <li><a href="#overview">1. 版本定位与关键数据</a></li>
+                        <li><a href="#features">2. 十大核心特性</a></li>
+                        <li><a href="#enhancements">3. 增强与优化</a></li>
+                        <li><a href="#fixes">4. 修复与稳定性</a></li>
+                        <li><a href="#deprecations">5. 废弃项与迁移边界</a></li>
+                        <li><a href="#upgrade">6. 升级与采用建议</a></li>
+                        <li><a href="#pitfalls">7. 易错点、记忆卡片与自测</a></li>
+                </ul>
+            </div>
+
+            <section class="concept-section" id="overview">
+                <h2><span class="section-num">1</span>版本定位与关键数据</h2>
+                <p class="lead">v0.9.0 是 v1.0.0 GA 前的重要大版本，主题可以概括为<strong>「从能跨机，到能生产运行」</strong>。它同时改动了存储、恢复、规格、生命周期、Kubernetes 部署与可观测性六条主线，并明确废弃 CubeS3lvol 与腾讯云 Terraform 部署器。</p>
+
+                <div class="stat-grid">
+                    <div class="stat"><div class="stat-value">221</div><div class="stat-label">PR</div></div>
+                    <div class="stat"><div class="stat-value">59</div><div class="stat-label">贡献者</div></div>
+                    <div class="stat"><div class="stat-value">10</div><div class="stat-label">核心特性</div></div>
+                    <div class="stat"><div class="stat-value">12-11</div><div class="stat-label">2026 发布</div></div>
+                </div>
+
+                <h3>1.1 这一版解决什么问题</h3>
+                <p>v0.7 用 S3 后端证明了跨节点暂停 / 恢复可行，v0.8 用 JuiceFS 和调度插件补上共享存储与可观测性；但到了真实生产环境，仍然会遇到四类硬问题：共享存储 IO 不够快、节点故障后沙箱无法恢复、同一镜像不同规格必须反复建模板、中心化生命周期组件难运维。v0.9.0 分别用 Cubestor、CubeOps mark-down / evacuate、创建时动态规格、Cubelet 本地空闲检测来回答。</p>
+                <p>因此这一版不是单点功能更新，而是<strong>部署形态、故障模型和资源模型同时换代</strong>。升级前最重要的是确认旧节点上的沙箱能否接受冷重建，以及是否还依赖已废弃的 S3lvol / Terraform。</p>
+
+                <h3>1.2 版本脉络</h3>
+                <div class="timeline"><div class="timeline-item done"><span class="timeline-time">2026-07-03</span><h4><a href="changelog-0.5.0.html">v0.5.0</a></h4><p>AutoPause、ARM64、Terraform 部署</p></div><div class="timeline-item done"><span class="timeline-time">2026-07-24</span><h4><a href="changelog-0.6.0.html">v0.6.0</a></h4><p>K8s 预览、Volume 框架、CubeOps 独立</p></div><div class="timeline-item done"><span class="timeline-time">2026-08-28</span><h4><a href="changelog-0.7.0.html">v0.7.0</a></h4><p>跨节点暂停恢复、组件多版本</p></div><div class="timeline-item done"><span class="timeline-time">2026-11-12</span><h4><a href="changelog-0.8.0.html">v0.8.0</a></h4><p>JuiceFS COW、调度插件、指标日志</p></div><div class="timeline-item done"><span class="timeline-time">2026-12-11</span><h4><a href="changelog-0.9.0.html">v0.9.0</a> <span class="badge badge-primary">当前页</span></h4><p>Cubestor、跨节点恢复、动态规格</p></div></div>
+
+                <h3>1.3 版本信息</h3>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>项目</th><th>内容</th></tr></thead>
+                        <tbody><tr><td>发布日期</td><td>2026-12-11</td></tr><tr><td>发布规模</td><td>221 个 PR、59 位贡献者</td></tr><tr><td>版本定位</td><td>v1.0.0 GA 前的生产基线版本</td></tr><tr><td>关键新增</td><td>Cubestor、跨节点故障恢复、创建时动态规格、Volume 热挂载 / S3 直读 / NFS、cube-envd、K8s per-node StatefulSet、OTel 全链路追踪</td></tr><tr><td>废弃项</td><td>CubeS3lvol（<code>backend=s3</code>）与腾讯云 Terraform 部署器，计划 v1.0.0 移除</td></tr><tr><td>推荐部署</td><td>Kubernetes/Helm 或「K8s 控制面 + 物理机 systemd 数据面」混合部署</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="warning"><strong>升级前先看：</strong>从 ≤0.8 升到 0.9 不支持沙箱无感热迁移，需要先清空旧节点沙箱；升级顺序是 <code>cube-master</code> → <code>cube-api</code>；旧 <code>backend=s3</code> 数据不能直接 convert，必须用 Cubestor / JuiceFS 重建。</div>
+            </section>
+
+            <section class="concept-section" id="features">
+                <h2><span class="section-num">2</span>十大核心特性</h2>
+                <p class="lead">官方把 v0.9.0 归纳为 10 项核心特性。下面按「存储与恢复 → 资源与卷 → 生命周期 → 运行时与部署 → 观测与效率」重新编排，方便建立因果链。</p>
+
+                <div class="feature-grid"><div class="feature-item"><span class="feature-icon">🗄️</span><h4>Cubestor 存储引擎</h4><p>稳态 IO 留在本地盘，按需从远端拉取基线并缓存；CoW + 块级增量同步支撑跨节点暂停恢复、快照与故障迁移；紧凑块映射降低共享存储占用。仍为 Preview。</p></div><div class="feature-item"><span class="feature-icon">🛟</span><h4>跨节点故障恢复</h4><p>CubeOps 将故障 / 维护节点 mark-down 后 evacuate 到健康节点冷重建；NodeID 路由让节点 IP 变化后入站流量自动恢复；节点原地重启则由 Cubelet 自动拉起本地沙箱。</p></div><div class="feature-item"><span class="feature-icon">📐</span><h4>创建时动态规格</h4><p>模板声明 <code>maxCpu</code> / <code>maxMemory</code>，创建沙箱时可指定 <code>cpu</code> / <code>memory</code> / <code>rootfsSize</code>；仅 x86_64，CPU 按整核、内存按 128MiB 对齐，Cloud Hypervisor 最多 8 个 ACPI 内存槽。</p></div><div class="feature-item"><span class="feature-icon">🔌</span><h4>Volume 能力升级</h4><p>运行中通过 API / SDK 热挂载卷（virtiofs），暂停恢复与快照启动后挂载关系保留；SDK 可用 S3 预签名 URL 直接读卷内容；新增 NFSv3 插件。</p></div><div class="feature-item"><span class="feature-icon">🔁</span><h4>生命周期简化与扩展</h4><p>移除中心 CLM，空闲检测下沉 Cubelet；新增异步 Webhook、模板 <code>postStart</code> / <code>preStop</code> 钩子、快照 TTL 自动回收。</p></div><div class="feature-item"><span class="feature-icon">🦀</span><h4>cube-envd</h4><p>可选的 Rust 沙箱守护进程，E2B 协议兼容，负责健康检查、命令执行、PTY 与文件操作；已集成进基础镜像与模板构建流程。</p></div><div class="feature-item"><span class="feature-icon">☸️</span><h4>K8s 计算节点重构</h4><p>计算面改为每节点一个 <code>cube-node</code> StatefulSet；标准 Helm 安装 / 升级 / 回滚；Pod Network 默认；<code>nodeRollout</code> 支持按节点分批灰度。</p></div><div class="feature-item"><span class="feature-icon">🔭</span><h4>OTel 端到端可观测性</h4><p>cube-api、cubemaster、cubetemplatecenter、cubelet、cube-shim、cube-proxy、containerd 与沙箱内 cube-agent 全链路追踪；CubeProxy 新增请求级指标。</p></div><div class="feature-item"><span class="feature-icon">🧠</span><h4>内存回收与快照优化</h4><p>基于 DAMON 与页上报的按模板内存回收，提升超卖密度；全量内存快照自动跳过未映射页与全零页，减小体积并加快保存 / 恢复。</p></div><div class="feature-item"><span class="feature-icon">📦</span><h4>模板构建缓存与分发</h4><p>指纹只覆盖真正改变 rootfs 的内容；ext4 哈希加速；Cubelet 通过 S3 预签名 URL 直接下载 rootfs 并支持回退；<code>BUILDING_EXT4</code> 阶段实时上报进度。</p></div></div>
+
+                <div class="tip"><strong>读法建议：</strong>Cubestor 与跨节点恢复是同一组能力的两面；动态规格、Volume 热挂载与 hooks 改变的是「沙箱怎么被创建和修改」；K8s 重构与 OTel 改变的是「怎么上线和排障」。不要把它当成十个互不相关的功能点。</div>
+            </section>
+
+            <section class="concept-section" id="enhancements">
+                <h2><span class="section-num">3</span>增强与优化</h2>
+                <p class="lead">除了 10 项核心特性，v0.9.0 还在调度、网络、模板、SDK、运行时与部署上做了大量增强。下表只保留会影响日常使用的条目。</p>
+                <div class="table-wrap">
+                    <table class="feature-table table-compact">
+                        <thead><tr><th>领域</th><th>主要增强</th><th>对用户的影响</th></tr></thead>
+                        <tbody><tr><td>调度与资源</td><td>机型与自定义节点标签；同机型内跨节点恢复；主机超卖可调；cgroup / TAP 池自动定容；NUMA 亲和 <code>enable_numa_affinity</code>（默认关闭）；CubeMaster <code>common.max_procs</code></td><td>大集群可以按机型 / 标签做故障域与恢复边界，NUMA 默认不开，需要显式验证</td></tr><tr><td>网络与安全</td><td>CubeEgress <code>allowOut</code> 按 IP / 域名 + 协议 + 端口配置；CubeAPI 读写限流分离；<code>CUBE_API_ALLOW_GET_HOST_PORT</code>；CubeProxy Redis 会话批量处理；CubeNet TCP 状态表压缩</td><td>出网规则更细；API 读写压力可以分别限流；大规模连接下控制面内存更稳</td></tr><tr><td>模板与存储</td><td>上传后自动清理本地制品；模板构建注入自定义 CA；<code>--probe-timeout</code>；Cubelet 状态持久化并支持自动迁移</td><td>私有 CA 环境可直接构建模板；Cubelet 重启不再丢节点状态</td></tr><tr><td>SDK / E2B</td><td>list / detail 兼容性增强；Go SDK 实时命令输出；Go SDK 流式上传</td><td>Go 项目可以直接做长任务输出与大文件上传，不必绕道 Python</td></tr><tr><td>运行时与内核</td><td><code>--cgroup-mode legacy</code>；更快的节点进程存活检查；能力协商改进；envd 启动参数统一</td><td>老内核 / 老 cgroup 环境更容易落地；节点异常检测更快</td></tr><tr><td>部署</td><td>一键部署支持自定义 CA；PVM 内核升级到 <code>kernel-release-20261208-1</code></td><td>私有证书环境与内网部署更完整；内核版本要随发行包一起核对</td></tr><tr><td>WebUI / CubeOps</td><td>繁体中文语言包；节点详情按状态展示沙箱数；心跳 DB 写放大降低</td><td>中文用户覆盖面更广；大集群心跳对数据库压力更小</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="info"><strong>NUMA 不是默认开启：</strong><code>enable_numa_affinity</code> 默认 <code>false</code>。开启前要用真实负载验证 vCPU / 内存绑定是否真的提升性能，否则可能因为绑核过窄反而降低调度灵活性。</div>
+            </section>
+
+            <section class="concept-section" id="fixes">
+                <h2><span class="section-num">4</span>修复与稳定性</h2>
+                <p class="lead">v0.9.0 的修复项非常多，下面按域归纳代表性问题。排障时可以先判断属于哪一类，再回到官方 release notes 查具体 PR。</p>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>领域</th><th>代表性修复</th></tr></thead>
+                        <tbody><tr><td>生命周期与沙箱</td><td>高并发配额漂移；磁盘容量取错分区；恢复时配额检查；<code>OnFailure</code> 重启后的恢复；busy-pause 误报失败；exec 后暂停；状态超时误报崩溃；重启计数重置；快照恢复后 hostname 不刷新；退出原因缺失；跨节点事件；心跳过期节点误判；CubeMaster 调度竞态</td></tr><tr><td>模板 / 快照 / 存储</td><td>快照后可写层丢失；恢复时 guest image / 组件版本解析错误；旧 rootfs 重试失败；只改运行时配置也触发重建；快照创建污染元数据；并发 clone 锁竞争；制品初始化 / 上传失败处理；模板副本补齐版本不一致；S3 寻址 / 前缀 / 生命周期规则；卷删除与引用计数；s3fs 1.96+ 与桶自动创建；FUSE / HostDir 清理安全</td></tr><tr><td>网络与安全</td><td>多副本路由缓存 / 地址冲突；E2B 兼容 502；SNAT 端口范围竞态；启动日志凭证脱敏</td></tr><tr><td>SDK / CLI</td><td>多字节 UTF-8 被拆分；HTML 错误响应提示不清；Python 超时挂起；Go <code>allow_internet_access</code> 不一致；Node 流式响应泄漏；cubecli 退出码</td></tr><tr><td>运行时与内核</td><td>VMM vCPU-exit 活锁；内核 panic 阻塞生命周期操作；容器 init 前继承文件描述符；容器登录失败；ARM guest 内核参数对齐；快照回滚日志</td></tr><tr><td>部署与升级</td><td>K8s Pod 挂载隔离；Helm admin-token Secret 读取；MySQL binlog 膨胀；PVM 预检误拦截；PVM RPM 拆分与 OpenEuler；one-click 稳定性；ops-agent / systemd 同步；PostgreSQL schema 升级查询错误</td></tr><tr><td>观测与其他</td><td>Cubelet 网络指标缺失；日志查询返回 500 而非空结果；CubeLog 时钟竞态；cube-bench CPU 拓扑信息</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="warning"><strong>PostgreSQL 升级注意：</strong>官方在 v0.9.0 修复了 PostgreSQL schema 升级查询错误。使用 PostgreSQL 元数据后端时，升级前先备份，升级后检查 schema 版本与 <code>SQLSTATE 0A000</code> 相关日志。</div>
+            </section>
+
+            <section class="concept-section" id="deprecations">
+                <h2><span class="section-num">5</span>废弃项与迁移边界</h2>
+                <p class="lead">v0.9.0 明确了两项废弃，并给出了 v1.0.0 的移除边界。新项目不应再按这两条路径选型。</p>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>废弃项</th><th>状态</th><th>替代方案</th><th>注意</th></tr></thead>
+                        <tbody><tr><td>CubeS3lvol（<code>backend=s3</code>）</td><td>v0.9.0 标记废弃，v1.0.0 移除</td><td>Cubestor（推荐）或 JuiceFS</td><td>旧 <code>backend=s3</code> 数据不能直接 <code>tpl convert</code>，需要重建；xfs / jfs 模板仍可 convert</td></tr><tr><td>腾讯云 Terraform 部署器</td><td>v0.9.0 标记废弃，v1.0.0 移除</td><td>Kubernetes/Helm 或混合部署</td><td>存量集群在 v1.0.0 后仍可用包含 <code>deploy/one-click/terraform/tencentcloud/</code> 的最后发行包 + tfstate / .env / 凭证执行 <code>destroy.sh</code></td></tr></tbody>
+                    </table>
+                </div>
+
+                <h3>5.1 为什么废弃 S3lvol</h3>
+                <p>S3lvol 的问题不是「不能用」，而是 IO 路径和运维模型不适合作为长期主存储：稳态读写仍要经过共享层，块映射开销大，跨节点恢复依赖外部 S3 的可用性。Cubestor 把稳态 IO 放回本地盘，把远端共享层收敛为基线与增量同步，并把存储协议、卷后端与共享层拆成可替换模块。</p>
+
+                <h3>5.2 Terraform 只用于理解存量环境</h3>
+                <p>腾讯云 Terraform 部署器曾是最快的生产 IaC 路径，但它把控制面固定到 TKE、把大量云资源写进单一模板，难以跟上 v0.9.0 的 HA、Cubestor 与 nodeRollout 变化。官方已从文档导航移除入口；v0.9.0 章节里只把它作为历史参考与迁移对照。</p>
+
+                <div class="tip"><strong>迁移判断：</strong>如果模板后端是 xfs / jfs，可以先评估 <code>tpl convert</code> 到 Cubestor；如果是旧 <code>backend=s3</code>，直接按新后端重建模板，不要尝试原地转换。</div>
+            </section>
+
+            <section class="concept-section" id="upgrade">
+                <h2><span class="section-num">6</span>升级与采用建议</h2>
+                <p class="lead">v0.9.0 的升级不是普通滚动更新：计算面从 DaemonSet 改为逐节点 StatefulSet，生命周期组件被移除，存储默认值也变了。建议按「评估 → 备份 → 控制面 → 数据面 → 验收」五步走。</p>
+
+                <h3>6.1 升级前检查</h3>
+                <ul>
+                    <li><strong>存量沙箱：</strong>从 ≤0.8 升级不支持无感热迁移，旧节点沙箱需要先清理或接受冷重建；有状态服务要先做业务侧排空。</li>
+                    <li><strong>存储后端：</strong>确认模板后端是 <code>cubestor</code> / <code>jfs</code> 还是旧 <code>s3</code>；旧 s3 不能 convert，需要重建。</li>
+                    <li><strong>部署形态：</strong>Terraform 部署器已废弃；新集群优先 Kubernetes/Helm 或混合部署。</li>
+                    <li><strong>元数据：</strong>PostgreSQL 用户先备份；检查 schema 升级与 <code>SQLSTATE 0A000</code>。</li>
+                    <li><strong>内核：</strong>核对 PVM 内核 <code>kernel-release-20261208-1</code> 与节点架构。</li>
+                </ul>
+
+                <h3>6.2 推荐顺序</h3>
+                <div class="timeline">
+                    <div class="timeline-item done"><span class="timeline-time">Step 1</span><h4>冻结变更</h4><p>停止新建 / 迁移，记录存量沙箱与模板后端。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 2</span><h4>升级 cube-master</h4><p>先升级控制面 master，确认多副本滚动与 Webhook / 调度配置兼容。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 3</span><h4>升级 cube-api</h4><p>master 稳定后再升级 API，避免新旧 API 与 master 协议错配。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 4</span><h4>分批升级计算面</h4><p>用 <code>nodeRollout</code> 按节点灰度；每批 <code>maxUnavailable</code> 默认 1，先小流量验证。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 5</span><h4>验收与清理</h4><p>验证创建 / 暂停 / 恢复 / 快照 / 跨节点恢复；清理旧 DaemonSet 与废弃组件。</p></div>
+                </div>
+
+                <div class="warning"><strong>不要直接 <code>kubectl drain</code> 计算节点：</strong>Operator 会给每台计算节点补 PDB；正确顺序是先 <code>cubeopscli node isolate</code>、等待在途调度结束、销毁该节点沙箱，再做维护。强删 Pod 会绕过 pause 保护。</div>
+
+                <p>更细的 Helm values、跨版本迁移与回滚步骤见 <a href="k8s.html#upgrade">第 03 章 Kubernetes 升级</a> 与 <a href="deploy-cloud.html#upgrade">第 04 章升级到 v0.9.0</a>。</p>
+            </section>
+
+            <section class="concept-section" id="pitfalls">
+                <h2><span class="section-num">7</span>易错点、记忆卡片与自测</h2>
+                <div class="warning"><strong>1. Cubestor 仍是 Preview。</strong>它已经能支撑跨节点恢复与快照，但不要把「功能可用」等同于「所有故障场景都已覆盖」。上线前用真实模板、真实 IO 与真实故障演练验证。</div>
+                <div class="warning"><strong>2. 动态规格有三条硬边界：</strong>仅 x86_64；CPU 只能按整核（1000m 的整数倍）；内存按 128MiB 对齐，且 Cloud Hypervisor 只有 8 个 ACPI 内存槽，第 9 次扩容会返回 <code>NoSlotAvailable</code>。rootfs 扩容按 512Mi 步进，S3 后端不支持 <code>rootfsSize</code>，fs-only 快照也不能扩 rootfs。</div>
+                <div class="warning"><strong>3. 暂停沙箱不再被 on_timeout 回收。</strong>空闲检测只看转发到映射端口的入站 TCP；纯 CPU 计算、访问未映射端口、出站响应与控制面查询都不续期。长任务要主动调大 timeout 或周期性发轻量请求。</div>
+                <div class="warning"><strong>4. Webhook 是异步旁路，可能丢事件。</strong>每台 Master 用内存队列，没有持久化与签名；去重请用 payload <code>id</code>，不要用每次投递都会变化的 <code>e2b-delivery-id</code>。改配置需要重启所有 Master。</div>
+                <div class="warning"><strong>5. Presign 有并发上限。</strong>S3 直读 URL 默认 15 分钟有效，32 个并发 Presign 后会返回 429；列目录深度 1–3，最多 10000 个 key / 20 页。不要把它当成通用文件服务。</div>
+                <div class="warning"><strong>6. 模板 hooks 共享 10 秒预算。</strong>postStart 在就绪前执行，非零退出或超时会失败创建；preStop 只在优雅删除时执行，hook + SIGTERM + 等待合计 ≤5s，失败仍会删除；build / pause / resume / restart 时跳过。</div>
+
+                <h3>7.1 记忆卡片</h3>
+                <div class="memory-grid"><div class="memory-card"><b>Cubestor 的两条路径</b>稳态 IO 走本地盘；跨节点恢复、快照与迁移走 CoW + 块级增量同步。远端只负责基线与增量，不再承载常规 IO。</div><div class="memory-card"><b>故障恢复不是热迁移</b>evacuate 在健康节点冷重建，保留 sandboxID 与磁盘，不保留内存；不要求源 / 目标 CPU 与内核完全一致，但要求模板后端为 cubestor / jfs 且不能有 host-mount。</div><div class="memory-card"><b>动态规格只向上扩</b>创建时可指定更高 CPU / 内存 / rootfs；模板必须声明 maxCpu / maxMemory；8 个 ACPI 槽位与 x86_64 是硬限制。</div><div class="memory-card"><b>CLM 已移除</b>空闲扫描、超时判定由 Cubelet 本地完成；CubeMaster 只做最终复核。排障从 Cubelet / CubeMaster 日志与 trace 入手。</div><div class="memory-card"><b>K8s 新基线</b>多副本 HA 控制面 + S3 制品存储 + Cubestor 默认开启；内置单副本 MySQL / Redis / MinIO 只适合测试。</div><div class="memory-card"><b>观测先看 trace</b>一次创建约 50 个 span；cube-api → cubemaster → cubetemplatecenter → cubelet → cube-shim → cube-proxy → cube-agent 串起来看，比逐个组件翻日志快。</div></div>
+
+                <h3>7.2 自测</h3>
+                <div class="quiz"><h4>自测</h4><details><summary>为什么说 Cubestor 不是「又一个共享存储」？</summary><p>因为它把稳态读写留在本地盘，远端共享层只承载基线数据与块级增量；常规 IO 不经过共享存储，跨节点恢复与快照才使用 CoW / 增量同步。这使 IO 时延更接近本地盘，同时保留跨节点能力。</p></details><details><summary>节点永久故障后，evacuate 保留什么、放弃什么？前提是什么？</summary><p>保留原 sandboxID、磁盘内容与卷挂载关系，在健康节点冷重建；放弃内存状态。前提是故障机已断电 / 关机 / 隔离，模板后端为 cubestor / jfs，restartPolicy 不是 Never，且没有 host-mount。</p></details><details><summary>动态规格为什么最多只能扩到 8 次内存？</summary><p>Cloud Hypervisor 的 ACPI 内存热插拔槽位固定为 8 个，第 9 次扩容会返回 NoSlotAvailable。CPU 只支持 x86_64 且按整核；内存按 128MiB 对齐。</p></details><details><summary>CLM 移除后，空闲检测链路变成什么样？</summary><p>Cubelet 在本地根据映射端口入站 TCP 判断活跃并上报候选，CubeMaster 做最终复核并执行 pause / kill；不再有独立 CLM、Redis 租约选主与双温备副本。</p></details><details><summary>从 0.8 升级到 0.9，为什么不能直接滚动？</summary><p>计算面从 DaemonSet 改为逐节点 StatefulSet，且不支持沙箱无感热迁移；旧节点沙箱需要先清理或接受冷重建。升级还要先 master 后 api，并处理旧 s3 / Terraform 废弃项。</p></details></div>
+            </section>
+
+            <div id="page-pager" class="page-pager"></div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container footer-inner">
+            <span>CubeSandbox 学习指南 · 基于官方中文文档整理</span>
+            <span>·</span>
+            <a href="index.html">返回知识地图</a>
+            <span>·</span>
+            <a href="https://cubesandbox.com/zh/guide/introduction" target="_blank" rel="noopener">官方文档</a>
+        </div>
+    </footer>
+
+    <button id="back-to-top" aria-label="回到顶部">↑</button>
+</body>
+</html>

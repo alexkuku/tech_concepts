@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>更新日志 · v0.8.0 | CubeSandbox 学习指南</title>
+    <meta name="description" content="CubeSandbox v0.8.0 更新日志：JuiceFS COW 存储、调度插件、沙箱指标日志、自动重启、FS-only 快照与 E2B SDK 兼容。">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4L58 18L32 32L6 18Z' fill='%238BB8E8'/%3E%3Cpath d='M6 18L32 32V60L6 46Z' fill='%2339619B'/%3E%3Cpath d='M58 18L32 32V60L58 46Z' fill='%235D99D4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script src="navigation.js" defer></script>
+</head>
+<body>
+    <div id="reading-progress"></div>
+
+    <header>
+        <div class="container">
+            <h1>
+                <svg class="cube-logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" fill="#8BB8E8"/>
+                    <path d="M6 18L32 32V60L6 46V18Z" fill="#39619B"/>
+                    <path d="M58 18L32 32V60L58 46V18Z" fill="#5D99D4"/>
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" stroke="#E9EEF6" stroke-opacity=".55" stroke-width="1.2"/>
+                    <path d="M32 32V60M6 18L32 32L58 18" stroke="#E9EEF6" stroke-opacity=".35" stroke-width="1.2"/>
+                </svg>
+                <span>更新日志 · v0.8.0</span>
+            </h1>
+            <p class="subtitle">128 个 PR、46 位贡献者：v0.8.0 用 JuiceFS COW、调度插件、指标日志、自动重启与 FS-only 快照，把跨机能力推进到生产可用。</p>
+            <div class="header-badges">
+                <span class="badge badge-outline">CubeSandbox 学习指南</span>
+                <span class="badge badge-outline">v0.8.0 · 2026-11-12</span>
+                <span class="badge badge-outline">128 PRs · 46 位贡献者</span>
+            </div>
+        </div>
+    </header>
+
+    <div id="navigation-container">
+        <nav class="main-nav" id="main-nav">
+            <div class="nav-container">
+                <div class="nav-mobile">
+                    <button class="nav-menu-btn" id="nav-menu-btn" aria-label="打开导航菜单" aria-expanded="false">
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                    </button>
+                    <span class="nav-current-page" id="nav-current-page">v0.8.0</span>
+                </div>
+                <div class="nav-groups">
+                    <a class="nav-home" href="index.html">首页</a>
+                    <div class="nav-group" data-group="入门">
+                        <button class="nav-group-btn" aria-expanded="false">入门</button>
+                        <div class="nav-dropdown">
+                            <a href="intro.html"><span>入门与快速开始</span><span class="nav-num">01</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="部署">
+                        <button class="nav-group-btn" aria-expanded="false">部署</button>
+                        <div class="nav-dropdown">
+                            <a href="deploy-basic.html"><span>部署基础</span><span class="nav-num">02</span></a>
+                            <a href="k8s.html"><span>Kubernetes 部署</span><span class="nav-num">03</span></a>
+                            <a href="deploy-cloud.html"><span>云上与离线部署</span><span class="nav-num">04</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="核心概念">
+                        <button class="nav-group-btn" aria-expanded="false">核心概念</button>
+                        <div class="nav-dropdown">
+                            <a href="concepts.html"><span>生命周期与 QoS</span><span class="nav-num">05</span></a>
+                            <a href="snapshots.html"><span>快照与跨机迁移</span><span class="nav-num">06</span></a>
+                            <a href="templates.html"><span>模板与镜像</span><span class="nav-num">07</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="开发接入">
+                        <button class="nav-group-btn" aria-expanded="false">开发接入</button>
+                        <div class="nav-dropdown">
+                            <a href="tutorials.html"><span>教程与 SDK</span><span class="nav-num">08</span></a>
+                            <a href="network.html"><span>网络策略</span><span class="nav-num">09</span></a>
+                            <a href="security.html"><span>安全与鉴权</span><span class="nav-num">10</span></a>
+                            <a href="storage.html"><span>存储 Volume</span><span class="nav-num">11</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="运维与观测">
+                        <button class="nav-group-btn" aria-expanded="false">运维与观测</button>
+                        <div class="nav-dropdown">
+                            <a href="operations.html"><span>管理与运维</span><span class="nav-num">12</span></a>
+                            <a href="observability.html"><span>可观测性</span><span class="nav-num">13</span></a>
+                            <a href="metrics.html"><span>指标与性能</span><span class="nav-num">14</span></a>
+                            <a href="troubleshooting.html"><span>故障排查</span><span class="nav-num">15</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="更新日志">
+                        <button class="nav-group-btn" aria-expanded="false">更新日志</button>
+                        <div class="nav-dropdown">
+                            <a href="changelog-0.9.0.html"><span>v0.9.0 · 当前版本</span><span class="nav-num">12-11</span></a>
+                            <a href="changelog-0.8.0.html"><span>v0.8.0 · 跨机与可观测</span><span class="nav-num">11-12</span></a>
+                            <a href="changelog-0.7.0.html"><span>v0.7.0 · 跨机与多版本</span><span class="nav-num">08-28</span></a>
+                            <a href="changelog-0.6.0.html"><span>v0.6.0 · K8s 与 Volume</span><span class="nav-num">07-24</span></a>
+                            <a href="changelog-0.5.0.html"><span>v0.5.0 · AutoPause 与 ARM</span><span class="nav-num">07-03</span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-mobile-panel" id="nav-mobile-panel"></div>
+            </div>
+        </nav>
+    </div>
+
+    <main>
+        <div class="container">
+            <div class="page-hero">
+                <span class="badge badge-primary">更新日志</span>
+                <h1>JuiceFS、调度插件与可观测性</h1>
+                <p>v0.8.0 是跨机能力的生产补课版：模板可以跨节点共享，调度可以按业务定制，沙箱指标与日志可以进入现有监控体系，崩溃后也能在同节点自动拉起。</p>
+                <div class="page-meta">
+                    <span>📅 2026-11-12</span>
+                    <span>📦 128 PRs · 46 位贡献者</span>
+                    <span>🎯 共享存储、可定制调度与沙箱级可观测性</span>
+                </div>
+                <p class="page-meta" style="margin-top:.75rem"><span>来源：<a href="https://cubesandbox.com/zh/changelog/v0.8.0" target="_blank" rel="noopener">官方 v0.8.0 Changelog</a> · <a href="https://github.com/TencentCloud/CubeSandbox/releases/tag/v0.8.0" target="_blank" rel="noopener">GitHub Release</a>；本页为学习站二次整理，细节以官方发布说明为准。</span></p>
+            </div>
+
+            <div class="toc">
+                <h3>本页导航</h3>
+                <ul>
+                        <li><a href="#overview">1. 版本定位与关键数据</a></li>
+                        <li><a href="#features">2. 八大核心特性</a></li>
+                        <li><a href="#enhancements">3. 增强与优化</a></li>
+                        <li><a href="#fixes">4. 修复与稳定性</a></li>
+                        <li><a href="#upgrade">5. 升级与采用建议</a></li>
+                        <li><a href="#pitfalls">6. 易错点、记忆卡片与自测</a></li>
+                </ul>
+            </div>
+
+            <section class="concept-section" id="overview">
+                <h2><span class="section-num">1</span>版本定位与关键数据</h2>
+                <p class="lead">v0.8.0 的主题是<strong>「跨机流动再进化，调度可定制，运行可观测」</strong>。它针对 v0.7 跨节点能力在生产环境暴露出的三类问题：跨机暂停恢复依赖 S3vol、调度策略无法定制、指标日志散落各节点。</p>
+
+                <div class="stat-grid">
+                    <div class="stat"><div class="stat-value">128</div><div class="stat-label">PR</div></div>
+                    <div class="stat"><div class="stat-value">46</div><div class="stat-label">贡献者</div></div>
+                    <div class="stat"><div class="stat-value">8</div><div class="stat-label">核心特性</div></div>
+                    <div class="stat"><div class="stat-value">11-12</div><div class="stat-label">2026 发布</div></div>
+                </div>
+
+                <h3>1.1 版本定位</h3>
+                <p>v0.8.0 是「生产就绪」补课版：它让模板可以跨节点共享（JuiceFS COW 预览）、让调度从固定打分变成可插拔策略、让沙箱指标与日志进入 Prometheus / Grafana，并补上自动重启、FS-only 快照、沙箱互访与 E2B SDK 兼容。</p>
+                <p>从今天的 v0.9.0 回看，v0.8.0 的 JuiceFS 与调度插件仍是有效能力；但它依赖的 S3vol 路径后来被 Cubestor 取代，升级到 0.9 时需要重新评估模板后端。</p>
+
+                <h3>1.2 版本脉络</h3>
+                <div class="timeline"><div class="timeline-item done"><span class="timeline-time">2026-07-03</span><h4><a href="changelog-0.5.0.html">v0.5.0</a></h4><p>AutoPause、ARM64、Terraform 部署</p></div><div class="timeline-item done"><span class="timeline-time">2026-07-24</span><h4><a href="changelog-0.6.0.html">v0.6.0</a></h4><p>K8s 预览、Volume 框架、CubeOps 独立</p></div><div class="timeline-item done"><span class="timeline-time">2026-08-28</span><h4><a href="changelog-0.7.0.html">v0.7.0</a></h4><p>跨节点暂停恢复、组件多版本</p></div><div class="timeline-item done"><span class="timeline-time">2026-11-12</span><h4><a href="changelog-0.8.0.html">v0.8.0</a> <span class="badge badge-primary">当前页</span></h4><p>JuiceFS COW、调度插件、指标日志</p></div><div class="timeline-item done"><span class="timeline-time">2026-12-11</span><h4><a href="changelog-0.9.0.html">v0.9.0</a></h4><p>Cubestor、跨节点恢复、动态规格</p></div></div>
+
+                <h3>1.3 版本信息</h3>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>项目</th><th>内容</th></tr></thead>
+                        <tbody><tr><td>发布日期</td><td>2026-11-12（官方博客 2026-11-20 发布解读）</td></tr><tr><td>发布规模</td><td>128 个 PR、46 位贡献者、8 项核心特性</td></tr><tr><td>版本主题</td><td>跨机流动再进化、调度可定制、运行可观测</td></tr><tr><td>关键新增</td><td>JuiceFS COW 存储后端（预览）、调度插件系统、沙箱指标 / 日志、自动重启、FS-only 快照、沙箱端口互访、Volume 私有数据、E2B SDK 2.51.0+ 兼容</td></tr><tr><td>后续影响</td><td>JuiceFS 仍是 v0.9 的共享存储选项；S3vol 路径在 v0.9 被 Cubestor 取代并逐步废弃</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="info"><strong>日期口径：</strong>代码发布日期为 2026-11-12；官方博客解读文章发布于 2026-11-20。学习站统一采用代码 Release 日期。</div>
+            </section>
+
+            <section class="concept-section" id="features">
+                <h2><span class="section-num">2</span>八大核心特性</h2>
+                <p class="lead">八项核心特性可以分成三组：跨机存储（JuiceFS、FS-only 快照）、调度与运行（插件、重启、互访、Volume 私有数据）、可观测与兼容（指标日志、E2B SDK）。</p>
+                <div class="feature-grid"><div class="feature-item"><span class="feature-icon">🗂️</span><h4>JuiceFS COW 存储后端（预览）</h4><p>模板支持跨节点共享，无需逐节点分发；跨机暂停恢复与从快照启动进一步优化。元数据可用 Redis / MySQL / TiKV，对象存储支持 MinIO 与腾讯云 COS。</p></div><div class="feature-item"><span class="feature-icon">🧩</span><h4>调度插件系统 + 评估框架</h4><p>支持内置插件、CEL 表达式、外部 gRPC 插件；评估框架可模拟拓扑与负载，衡量装箱率、碎片、羊群度与调度延迟。</p></div><div class="feature-item"><span class="feature-icon">📊</span><h4>沙箱指标与日志采集</h4><p>提供默认 Prometheus / Grafana 看板，可直接查看沙箱资源指标与日志，也可对接已有监控 / 日志系统。</p></div><div class="feature-item"><span class="feature-icon">♻️</span><h4>沙箱重启策略</h4><p>沙箱内服务崩溃时，在同一节点自动重启沙箱；不再要求上层平台自己做心跳拉起。</p></div><div class="feature-item"><span class="feature-icon">🧊</span><h4>FS-only 快照</h4><p>只保存文件系统、不保存内存；降低存储成本，可从该快照冷启动新沙箱。</p></div><div class="feature-item"><span class="feature-icon">🔗</span><h4>沙箱间端口映射互访</h4><p>基于 TCP 四层，支持任意 TCP 服务，不再局限于 CubeProxy 的 HTTP / HTTPS / gRPC；同母机 hairpin 与跨节点都支持。</p></div><div class="feature-item"><span class="feature-icon">🔐</span><h4>Volume 私有数据</h4><p>卷插件可以携带用户私有数据，用于鉴权、分桶等业务逻辑。</p></div><div class="feature-item"><span class="feature-icon">🧬</span><h4>E2B SDK 兼容增强</h4><p>新增 <code>/v2/sandboxes</code> 与 <code>/v2/sandboxes/{id}/connect</code>；E2B SDK 2.51.0+ 可直接创建 / 连接；Python / Node / Go 新增 <code>Sandbox.fork</code> 与 <code>is_running</code>。</p></div></div>
+
+                <div class="tip"><strong>关键区别：</strong>JuiceFS COW 解决「模板和快照怎么跨节点共享」，FS-only 快照解决「没有内存状态时如何低成本冷启动」，沙箱端口互访解决「沙箱之间怎么直接通信」。三者不是同一层能力。</div>
+            </section>
+
+            <section class="concept-section" id="enhancements">
+                <h2><span class="section-num">3</span>增强与优化</h2>
+                <p class="lead">v0.8.0 的增强项很多，下面按日常使用频率归纳。</p>
+                <div class="table-wrap">
+                    <table class="feature-table table-compact">
+                        <thead><tr><th>领域</th><th>主要增强</th><th>使用提示</th></tr></thead>
+                        <tbody><tr><td>调度与资源</td><td>模板级 QoS（网络带宽、包速率、磁盘吞吐、IOPS）；节点超卖 CLI / Web；新增 <code>ops-agent</code>；修复 AMD 等 CPU 上并发创建变慢</td><td>QoS 适合多租户；超卖要先观察真实峰值，不要只看均值</td></tr><tr><td>SDK / E2B</td><td>新增 <code>Sandbox.fork</code>、<code>is_running</code>；快照可按 ID / 名称删除与过滤；创建 / 查询 / 连接响应带模板别名</td><td>升级 SDK 前先确认 E2B 兼容矩阵；fork 语义与 clone 不同</td></tr><tr><td>模板与存储</td><td>制品分发并发可调；派生同节点快照共享父快照、写时共享内存、自动预热；<code>tpl delete --force</code>；模板可指定后端与运行用户；ext4 镜像优化</td><td>共享父快照能省空间，但删除父快照前要确认引用计数</td></tr><tr><td>生命周期与控制面</td><td>改进 vsock 连接管理；优化沙箱详情 API 查询开销</td><td>大集群列表 / 详情页会更轻</td></tr><tr><td>网络</td><td>DNS 解析移入控制面；沙箱可直接使用 K8s 集群 DNS；CubeVS 导出单沙箱网络指标；CubeProxy 转发 <code>E2b-Sandbox-*</code>；CubeEgress L7 支持 <code>*</code> 通配</td><td>跨节点互访与自定义 DNS 场景要先验证解析链路</td></tr><tr><td>运行时</td><td>vsock 双向吞吐从约 5.7 Gbps 提升到约 9.3 Gbps（+60%）；ARM 快照恢复减少 ioctl；guest 内核日志统一到 virtio-console</td><td>吞吐提升依赖 <code>VIRTIO_RING_F_EVENT_IDX</code> 与内核 / 驱动匹配</td></tr><tr><td>部署与升级</td><td>K8s 支持私有 CA 镜像仓库（<code>trustedCACerts</code>）；控制面原生支持 Redis Cluster；计算节点组件启动更快</td><td>私有 CA 与 Redis Cluster 是生产常见诉求</td></tr><tr><td>WebUI / CubeOps</td><td>模板页新增快照 Tab；展示模板别名与后端；<code>cubeopscli</code> 支持层级异构节点组</td><td>运维排查模板后端时更直观</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="info"><strong>吞吐数据口径：</strong>5.7 → 9.3 Gbps 是 vsock 双向吞吐的官方测试值，实际结果受内核、驱动、消息大小与并发影响；不要直接当作沙箱业务吞吐。</div>
+            </section>
+
+            <section class="concept-section" id="fixes">
+                <h2><span class="section-num">4</span>修复与稳定性</h2>
+                <p class="lead">v0.8.0 修复了大量稳定性问题，以下只列会影响升级判断的代表项。</p>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>领域</th><th>代表性修复</th></tr></thead>
+                        <tbody><tr><td>SDK</td><td>修复 <code>files.read</code> 解析；补 HTTP 请求超时；修复 cubecli 终端显示；兼容 E2B <code>state</code> / <code>metadata</code> 列表过滤；模板创建后再取 envd 版本，提速</td></tr><tr><td>生命周期与沙箱</td><td>模板创建增加二次健康检查；沙箱日志过多导致 panic；已退出沙箱被报为 running；快照列表默认 limit；磁盘 / 网卡 / 内存热插拔 / vsock / 串口 / 恢复边界输入加固；并发卷激活 / 删除的锁污染；gRPC 连接池关闭 panic；已删除沙箱详情返回 404 而非 500；virtiofsd <code>getxattr</code> 经 s3fs 读到错误长度；ARM64 ELF vmlinux 启动立即报错；已退出沙箱连接误报成功；创建失败 shim 泄漏；<code>guest_workload</code> 指标周期重置；多 CLM 实例下 auto-pause</td></tr><tr><td>网络与安全</td><td>非 hostNetwork K8s 脚本误用 Pod IP；Cubelet TAP hook 挂载与遗留 TAP 异步清理；CubeVS 转发与同节点服务访问统一；CubeEgress 兼容多版本 iproute2；不再强制关闭容器 <code>no_new_privs</code>；Egress 转发 WebSocket Upgrade；审计日志带 sandbox ID</td></tr><tr><td>模板与存储</td><td>CubeS3lvol 恢复时 SPDK 断言崩溃，改为先记录父子关系再删未完成子快照</td></tr><tr><td>部署</td><td>CubeShim / CubeVMM 日志自动轮转；pvm-host 移除 <code>kmem_cache</code>、使用稳定 TSC；自编译 pvm-host 为所有模块签名，修复部分 Ubuntu 重启进 initramfs；一键 CoreDNS 应答 AAAA</td></tr><tr><td>WebUI / CubeOps</td><td>未指定模板创建 AgentHub 沙箱失败；沙箱列表分页；<code>cubeopscli</code> 静默忽略错误</td></tr><tr><td>其他</td><td>健康检查沙箱计数错误</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="warning"><strong>接口行为变化：</strong>已删除沙箱详情从 500 改为 404；<code>files.read</code> 解析与 E2B 过滤兼容性也修了。依赖旧错误码或旧解析行为的客户端要同步升级。</div>
+            </section>
+
+            <section class="concept-section" id="upgrade">
+                <h2><span class="section-num">5</span>升级与采用建议</h2>
+                <p class="lead">v0.8.0 的升级重点是「先选共享存储，再开可观测性，最后接调度与重启策略」。它不是强制换代，但预览能力需要显式配置。</p>
+
+                <h3>5.1 升级前检查</h3>
+                <ul>
+                    <li><strong>JuiceFS 预览：</strong>确认元数据引擎（Redis / MySQL / TiKV）与对象存储（MinIO / COS）；只在需要跨节点共享模板时启用。</li>
+                    <li><strong>E2B SDK：</strong>要使用 <code>/v2/sandboxes</code> 与 <code>connect</code>，SDK 需 2.51.0+；旧 SDK 不会自动降级。</li>
+                    <li><strong>调度插件：</strong>先在评估框架里模拟拓扑与负载，再上线 CEL / gRPC 插件。</li>
+                    <li><strong>重启策略：</strong><code>OnFailure</code> / <code>Always</code> 会在同节点重启，不跨节点；有状态服务要确认幂等。</li>
+                </ul>
+
+                <h3>5.2 采用顺序</h3>
+                <div class="timeline">
+                    <div class="timeline-item done"><span class="timeline-time">Step 1</span><h4>接指标日志</h4><p>先让沙箱资源指标与日志进 Prometheus / Grafana，建立基线。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 2</span><h4>评估共享存储</h4><p>需要跨节点模板 / 暂停恢复时再启用 JuiceFS COW 预览。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 3</span><h4>试调度插件</h4><p>用评估框架验证装箱率、碎片与延迟，再替换默认调度。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 4</span><h4>开自动重启</h4><p>按业务选择 Never / OnFailure / Always，避免有状态服务被重复拉起。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 5</span><h4>评估升级到 0.9</h4><p>v0.9 用 Cubestor 取代 S3vol 路径；JuiceFS 仍可用，但模板后端要重新规划。</p></div>
+                </div>
+
+                <div class="warning"><strong>预览能力不要默认全开：</strong>JuiceFS COW 与 FS-only 快照在 v0.8.0 都有明确边界；先在测试集群验证跨节点恢复、快照启动与删除链，再进生产。</div>
+
+                <p>共享存储与跨节点能力的细节见 <a href="snapshots.html#juicefs">第 06 章 JuiceFS</a> 与 <a href="snapshots.html#cross-node">跨节点条件</a>；调度插件见 <a href="operations.html#scheduler-plugin">第 12 章调度插件</a>。</p>
+            </section>
+
+            <section class="concept-section" id="pitfalls">
+                <h2><span class="section-num">6</span>易错点、记忆卡片与自测</h2>
+                <div class="warning"><strong>1. FS-only 快照没有内存。</strong>从 FS-only 快照启动是冷启动，不保留进程与内存状态；需要热恢复时要用完整内存快照。</div>
+                <div class="warning"><strong>2. 自动重启只在同节点。</strong><code>OnFailure</code> / <code>Always</code> 不会把沙箱迁到别的节点；节点故障仍要走 pause / resume 或 evacuate 路径。</div>
+                <div class="warning"><strong>3. 沙箱互访是 L4 TCP。</strong>端口映射互访只保证 TCP，不处理 HTTP Host / TLS SNI / 七层策略；需要七层能力仍走 CubeProxy。</div>
+                <div class="warning"><strong>4. E2B 兼容有版本门槛。</strong><code>/v2/sandboxes</code> 与 <code>connect</code> 需要 E2B SDK 2.51.0+；旧版本会直接缺少方法，而不是降级。</div>
+                <div class="warning"><strong>5. JuiceFS 是预览。</strong>元数据引擎与对象存储的组合要按官方支持矩阵选择；跨节点恢复前确认所有节点都能访问同一共享层。</div>
+
+                <h3>6.1 记忆卡片</h3>
+                <div class="memory-grid"><div class="memory-card"><b>v0.8 三件套</b>JuiceFS 共享存储、调度插件、指标日志。前者解决跨节点，中者解决怎么放，后者解决怎么看。</div><div class="memory-card"><b>FS-only ≠ 完整快照</b>FS-only 只存文件系统，启动是冷启动；完整内存快照才保留进程与内存。</div><div class="memory-card"><b>重启策略不跨节点</b>同节点自动重启；跨节点要靠 pause / resume、快照或 evacuate。</div><div class="memory-card"><b>L4 互访与 L7 代理</b>端口映射互访走 TCP；HTTP / HTTPS / gRPC 仍由 CubeProxy 处理。</div><div class="memory-card"><b>E2B 2.51.0+</b>新接口从 2.51.0 起可用；旧 SDK 不会自动兼容。</div><div class="memory-card"><b>调度先评估</b>用官方评估框架看装箱率、碎片、羊群度、延迟，再上线插件。</div></div>
+
+                <h3>6.2 自测</h3>
+                <div class="quiz"><h4>自测</h4><details><summary>JuiceFS COW 后端解决了 v0.7 的什么问题？</summary><p>v0.7 跨节点暂停恢复依赖 S3vol，模板需要逐节点分发；JuiceFS COW 让模板跨节点共享，并优化跨机暂停恢复与从快照启动的稳定性。它仍是预览能力。</p></details><details><summary>FS-only 快照和完整内存快照的启动语义有什么不同？</summary><p>FS-only 只保存文件系统，启动是冷启动，不保留进程和内存；完整内存快照保留内存状态，可以热恢复。FS-only 的成本更低。</p></details><details><summary>沙箱端口映射互访和 CubeProxy 的职责怎么区分？</summary><p>端口映射互访是 TCP 四层，支持任意 TCP 服务与同节点 hairpin；CubeProxy 负责 HTTP / HTTPS / gRPC 等七层转发与策略。</p></details><details><summary>自动重启策略能替代跨节点恢复吗？</summary><p>不能。自动重启只在同一节点拉起沙箱；节点故障、维护或需要换机时，仍要用 pause / resume、快照或 evacuate。</p></details><details><summary>升级到 v0.9 时，v0.8 的哪些能力需要重新评估？</summary><p>JuiceFS 仍可用，但 S3vol 路径被 Cubestor 取代；模板后端、跨节点恢复与快照策略要按 v0.9 的 Cubestor / JuiceFS 组合重新规划。</p></details></div>
+            </section>
+
+            <div id="page-pager" class="page-pager"></div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container footer-inner">
+            <span>CubeSandbox 学习指南 · 基于官方中文文档整理</span>
+            <span>·</span>
+            <a href="index.html">返回知识地图</a>
+            <span>·</span>
+            <a href="https://cubesandbox.com/zh/guide/introduction" target="_blank" rel="noopener">官方文档</a>
+        </div>
+    </footer>
+
+    <button id="back-to-top" aria-label="回到顶部">↑</button>
+</body>
+</html>

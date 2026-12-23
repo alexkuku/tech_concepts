@@ -1,5 +1,5 @@
 /* =========================================================
-   CubeSandbox 学习指南 - 分组导航 / 上下页 / 阅读进度
+   CubeSandbox 学习指南 - 分组导航 / 更新日志页序 / 上下页 / 阅读进度
    ========================================================= */
 (function () {
     "use strict";
@@ -23,12 +23,23 @@
         { href: "troubleshooting.html", title: "故障排查手册", short: "故障排查", group: "运维与观测", icon: "🧯" }
     ];
 
+    var CHANGELOG_PAGES = [
+        { href: "changelog-0.9.0.html", title: "v0.9.0：Cubestor、跨节点恢复与动态规格", short: "v0.9.0", group: "更新日志", icon: "📝" },
+        { href: "changelog-0.8.0.html", title: "v0.8.0：JuiceFS、调度插件与可观测性", short: "v0.8.0", group: "更新日志", icon: "📝" },
+        { href: "changelog-0.7.0.html", title: "v0.7.0：跨节点暂停恢复与组件多版本", short: "v0.7.0", group: "更新日志", icon: "📝" },
+        { href: "changelog-0.6.0.html", title: "v0.6.0：K8s 部署、Volume 框架与 CubeOps", short: "v0.6.0", group: "更新日志", icon: "📝" },
+        { href: "changelog-0.5.0.html", title: "v0.5.0：AutoPause、ARM64 与 Terraform", short: "v0.5.0", group: "更新日志", icon: "📝" }
+    ];
+
+    var ALL_PAGES = PAGES.concat(CHANGELOG_PAGES);
+
     var GROUPS = [
         { name: "入门", pages: ["intro.html"] },
         { name: "部署", pages: ["deploy-basic.html", "k8s.html", "deploy-cloud.html"] },
         { name: "核心概念", pages: ["concepts.html", "snapshots.html", "templates.html"] },
         { name: "开发接入", pages: ["tutorials.html", "network.html", "security.html", "storage.html"] },
-        { name: "运维与观测", pages: ["operations.html", "observability.html", "metrics.html", "troubleshooting.html"] }
+        { name: "运维与观测", pages: ["operations.html", "observability.html", "metrics.html", "troubleshooting.html"] },
+        { name: "更新日志", pages: ["changelog-0.9.0.html", "changelog-0.8.0.html", "changelog-0.7.0.html", "changelog-0.6.0.html", "changelog-0.5.0.html"] }
     ];
 
     function currentFile() {
@@ -41,8 +52,8 @@
     }
 
     function pageByHref(href) {
-        for (var i = 0; i < PAGES.length; i++) {
-            if (PAGES[i].href === href) return PAGES[i];
+        for (var i = 0; i < ALL_PAGES.length; i++) {
+            if (ALL_PAGES[i].href === href) return ALL_PAGES[i];
         }
         return null;
     }
@@ -157,26 +168,37 @@
         if (!pager) return;
 
         var file = currentFile();
+        var sequence = CHANGELOG_PAGES;
+        var isChangelog = true;
         var idx = -1;
-        for (var i = 0; i < PAGES.length; i++) {
-            if (PAGES[i].href === file) { idx = i; break; }
+        for (var i = 0; i < sequence.length; i++) {
+            if (sequence[i].href === file) { idx = i; break; }
+        }
+        if (idx === -1) {
+            sequence = PAGES;
+            isChangelog = false;
+            for (var j = 0; j < sequence.length; j++) {
+                if (sequence[j].href === file) { idx = j; break; }
+            }
         }
         if (idx === -1) return;
 
-        var prev = idx > 0 ? PAGES[idx - 1] : null;
-        var next = idx < PAGES.length - 1 ? PAGES[idx + 1] : null;
+        var prev = idx > 0 ? sequence[idx - 1] : null;
+        var next = idx < sequence.length - 1 ? sequence[idx + 1] : null;
+        var prevLabel = isChangelog ? "← 较新版本" : "← 上一节";
+        var nextLabel = isChangelog ? "较早版本 →" : "下一节 →";
 
         var html = "";
         if (prev) {
             html += '<a class="pager-link prev" href="' + prev.href + '">' +
-                '<span class="pager-label">← 上一节</span>' +
+                '<span class="pager-label">' + prevLabel + '</span>' +
                 '<span class="pager-title">' + prev.title + '</span></a>';
         } else {
             html += '<span></span>';
         }
         if (next) {
             html += '<a class="pager-link next" href="' + next.href + '">' +
-                '<span class="pager-label">下一节 →</span>' +
+                '<span class="pager-label">' + nextLabel + '</span>' +
                 '<span class="pager-title">' + next.title + '</span></a>';
         } else {
             html += '<span></span>';

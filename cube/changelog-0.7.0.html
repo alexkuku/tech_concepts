@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>更新日志 · v0.7.0 | CubeSandbox 学习指南</title>
+    <meta name="description" content="CubeSandbox v0.7.0 更新日志：S3 跨节点暂停恢复、组件多版本共存、网络子系统重构与 CubeOps 独立。">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4L58 18L32 32L6 18Z' fill='%238BB8E8'/%3E%3Cpath d='M6 18L32 32V60L6 46Z' fill='%2339619B'/%3E%3Cpath d='M58 18L32 32V60L58 46Z' fill='%235D99D4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script src="navigation.js" defer></script>
+</head>
+<body>
+    <div id="reading-progress"></div>
+
+    <header>
+        <div class="container">
+            <h1>
+                <svg class="cube-logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" fill="#8BB8E8"/>
+                    <path d="M6 18L32 32V60L6 46V18Z" fill="#39619B"/>
+                    <path d="M58 18L32 32V60L58 46V18Z" fill="#5D99D4"/>
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" stroke="#E9EEF6" stroke-opacity=".55" stroke-width="1.2"/>
+                    <path d="M32 32V60M6 18L32 32L58 18" stroke="#E9EEF6" stroke-opacity=".35" stroke-width="1.2"/>
+                </svg>
+                <span>更新日志 · v0.7.0</span>
+            </h1>
+            <p class="subtitle">239 个提交、57 位贡献者：v0.7.0 让沙箱可以跨节点暂停恢复，用组件多版本避免升级废工件，并把节点运维拆到 CubeOps。</p>
+            <div class="header-badges">
+                <span class="badge badge-outline">CubeSandbox 学习指南</span>
+                <span class="badge badge-outline">v0.7.0 · 2026-08-28</span>
+                <span class="badge badge-outline">239 Commits · 57 位贡献者</span>
+            </div>
+        </div>
+    </header>
+
+    <div id="navigation-container">
+        <nav class="main-nav" id="main-nav">
+            <div class="nav-container">
+                <div class="nav-mobile">
+                    <button class="nav-menu-btn" id="nav-menu-btn" aria-label="打开导航菜单" aria-expanded="false">
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                    </button>
+                    <span class="nav-current-page" id="nav-current-page">v0.7.0</span>
+                </div>
+                <div class="nav-groups">
+                    <a class="nav-home" href="index.html">首页</a>
+                    <div class="nav-group" data-group="入门">
+                        <button class="nav-group-btn" aria-expanded="false">入门</button>
+                        <div class="nav-dropdown">
+                            <a href="intro.html"><span>入门与快速开始</span><span class="nav-num">01</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="部署">
+                        <button class="nav-group-btn" aria-expanded="false">部署</button>
+                        <div class="nav-dropdown">
+                            <a href="deploy-basic.html"><span>部署基础</span><span class="nav-num">02</span></a>
+                            <a href="k8s.html"><span>Kubernetes 部署</span><span class="nav-num">03</span></a>
+                            <a href="deploy-cloud.html"><span>云上与离线部署</span><span class="nav-num">04</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="核心概念">
+                        <button class="nav-group-btn" aria-expanded="false">核心概念</button>
+                        <div class="nav-dropdown">
+                            <a href="concepts.html"><span>生命周期与 QoS</span><span class="nav-num">05</span></a>
+                            <a href="snapshots.html"><span>快照与跨机迁移</span><span class="nav-num">06</span></a>
+                            <a href="templates.html"><span>模板与镜像</span><span class="nav-num">07</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="开发接入">
+                        <button class="nav-group-btn" aria-expanded="false">开发接入</button>
+                        <div class="nav-dropdown">
+                            <a href="tutorials.html"><span>教程与 SDK</span><span class="nav-num">08</span></a>
+                            <a href="network.html"><span>网络策略</span><span class="nav-num">09</span></a>
+                            <a href="security.html"><span>安全与鉴权</span><span class="nav-num">10</span></a>
+                            <a href="storage.html"><span>存储 Volume</span><span class="nav-num">11</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="运维与观测">
+                        <button class="nav-group-btn" aria-expanded="false">运维与观测</button>
+                        <div class="nav-dropdown">
+                            <a href="operations.html"><span>管理与运维</span><span class="nav-num">12</span></a>
+                            <a href="observability.html"><span>可观测性</span><span class="nav-num">13</span></a>
+                            <a href="metrics.html"><span>指标与性能</span><span class="nav-num">14</span></a>
+                            <a href="troubleshooting.html"><span>故障排查</span><span class="nav-num">15</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="更新日志">
+                        <button class="nav-group-btn" aria-expanded="false">更新日志</button>
+                        <div class="nav-dropdown">
+                            <a href="changelog-0.9.0.html"><span>v0.9.0 · 当前版本</span><span class="nav-num">12-11</span></a>
+                            <a href="changelog-0.8.0.html"><span>v0.8.0 · 跨机与可观测</span><span class="nav-num">11-12</span></a>
+                            <a href="changelog-0.7.0.html"><span>v0.7.0 · 跨机与多版本</span><span class="nav-num">08-28</span></a>
+                            <a href="changelog-0.6.0.html"><span>v0.6.0 · K8s 与 Volume</span><span class="nav-num">07-24</span></a>
+                            <a href="changelog-0.5.0.html"><span>v0.5.0 · AutoPause 与 ARM</span><span class="nav-num">07-03</span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-mobile-panel" id="nav-mobile-panel"></div>
+            </div>
+        </nav>
+    </div>
+
+    <main>
+        <div class="container">
+            <div class="page-hero">
+                <span class="badge badge-primary">更新日志</span>
+                <h1>跨节点暂停恢复与组件多版本</h1>
+                <p>v0.7.0 让沙箱第一次真正「离开启动节点」：A 节点暂停、B 节点恢复，或从同一快照在任意已同步节点启动。它还解决了升级导致旧模板 / 快照失效的问题。</p>
+                <div class="page-meta">
+                    <span>📅 2026-08-28</span>
+                    <span>📦 239 Commits · 57 位贡献者</span>
+                    <span>🎯 跨节点暂停恢复、网络重构与组件多版本</span>
+                </div>
+                <p class="page-meta" style="margin-top:.75rem"><span>来源：<a href="https://cubesandbox.com/zh/changelog/v0.7.0" target="_blank" rel="noopener">官方 v0.7.0 Changelog</a> · <a href="https://github.com/TencentCloud/CubeSandbox/releases/tag/v0.7.0" target="_blank" rel="noopener">GitHub Release</a>；本页为学习站二次整理，细节以官方发布说明为准。</span></p>
+            </div>
+
+            <div class="toc">
+                <h3>本页导航</h3>
+                <ul>
+                        <li><a href="#overview">1. 版本定位与关键数据</a></li>
+                        <li><a href="#features">2. 四项核心特性</a></li>
+                        <li><a href="#enhancements">3. 增强与优化</a></li>
+                        <li><a href="#fixes">4. 修复与稳定性</a></li>
+                        <li><a href="#upgrade">5. 升级与采用建议</a></li>
+                        <li><a href="#pitfalls">6. 易错点、记忆卡片与自测</a></li>
+                </ul>
+            </div>
+
+            <section class="concept-section" id="overview">
+                <h2><span class="section-num">1</span>版本定位与关键数据</h2>
+                <p class="lead">v0.7.0 的主题是<strong>「跨机流动」</strong>：解决「沙箱只能停留在启动节点」与「升级导致模板 / 快照失效」两个生产痛点，并把节点运维从控制面拆到 CubeOps。</p>
+
+                <div class="stat-grid">
+                    <div class="stat"><div class="stat-value">239</div><div class="stat-label">Commits</div></div>
+                    <div class="stat"><div class="stat-value">57</div><div class="stat-label">贡献者</div></div>
+                    <div class="stat"><div class="stat-value">4</div><div class="stat-label">核心特性</div></div>
+                    <div class="stat"><div class="stat-value">08-28</div><div class="stat-label">2026 发布</div></div>
+                </div>
+
+                <h3>1.1 版本定位</h3>
+                <p>v0.7.0 用 S3 后端把沙箱内存与文件系统状态持久化到共享对象存储，实现 A 节点暂停、B 节点恢复，以及从同一快照在任意已同步节点启动新沙箱。它同时引入组件多版本共存，避免节点升级后旧模板 / 快照不可用。</p>
+                <p>网络子系统也在这一版重构：NetworkAgent 合并进 Cubelet，减少 RPC、重做 TAP 生命周期、优化 eBPF 策略下发。控制面与运维分离后，节点管理移入 CubeOps，并新增 <code>cubeopscli</code>。</p>
+
+                <h3>1.2 版本脉络</h3>
+                <div class="timeline"><div class="timeline-item done"><span class="timeline-time">2026-07-03</span><h4><a href="changelog-0.5.0.html">v0.5.0</a></h4><p>AutoPause、ARM64、Terraform 部署</p></div><div class="timeline-item done"><span class="timeline-time">2026-07-24</span><h4><a href="changelog-0.6.0.html">v0.6.0</a></h4><p>K8s 预览、Volume 框架、CubeOps 独立</p></div><div class="timeline-item done"><span class="timeline-time">2026-08-28</span><h4><a href="changelog-0.7.0.html">v0.7.0</a> <span class="badge badge-primary">当前页</span></h4><p>跨节点暂停恢复、组件多版本</p></div><div class="timeline-item done"><span class="timeline-time">2026-11-12</span><h4><a href="changelog-0.8.0.html">v0.8.0</a></h4><p>JuiceFS COW、调度插件、指标日志</p></div><div class="timeline-item done"><span class="timeline-time">2026-12-11</span><h4><a href="changelog-0.9.0.html">v0.9.0</a></h4><p>Cubestor、跨节点恢复、动态规格</p></div></div>
+
+                <h3>1.3 版本信息</h3>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>项目</th><th>内容</th></tr></thead>
+                        <tbody><tr><td>发布日期</td><td>2026-08-28</td></tr><tr><td>发布规模</td><td>239 个提交、57 位贡献者</td></tr><tr><td>版本主题</td><td>跨节点暂停 / 恢复、组件多版本、网络重构、控制面与运维分离</td></tr><tr><td>关键新增</td><td>S3 跨节点暂停恢复（预览）、从快照跨节点创建、组件多版本共存、CubeOps 多副本、<code>cubeopscli</code></td></tr><tr><td>后续影响</td><td>S3 路径后来被 v0.8 的 JuiceFS 与 v0.9 的 Cubestor 取代；CubeOps 成为长期运维入口</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="warning"><strong>历史边界：</strong>v0.7.0 的跨节点暂停 / 恢复依赖 S3 后端且标记为预览。今天的新部署不应再以 S3vol 为主路径；v0.9 已废弃 <code>backend=s3</code>。</div>
+            </section>
+
+            <section class="concept-section" id="features">
+                <h2><span class="section-num">2</span>四项核心特性</h2>
+                <p class="lead">四项核心特性分别对应「跨机」「升级」「网络」「运维」四个生产问题。</p>
+                <div class="feature-grid"><div class="feature-item"><span class="feature-icon">🚚</span><h4>跨节点暂停 / 恢复（预览）</h4><p>基于 S3 后端把内存与文件系统状态持久化到共享对象存储；A 节点暂停、B 节点恢复；可从同一快照在任意已同步节点启动新沙箱。默认内置 MinIO，也支持自建对象存储。</p></div><div class="feature-item"><span class="feature-icon">🧱</span><h4>组件多版本共存</h4><p>模板与快照记录依赖版本；计算节点保留历史组件版本，升级后旧模板 / 快照仍可用，升级不再打断存量实例的暂停 / 恢复。</p></div><div class="feature-item"><span class="feature-icon">🌐</span><h4>网络子系统重构</h4><p>NetworkAgent 合并进 Cubelet，减少 RPC 调用；重做 TAP 生命周期；优化 eBPF 策略下发；减少 netlink dump。</p></div><div class="feature-item"><span class="feature-icon">🛠️</span><h4>控制面与运维分离</h4><p>节点管理移入 CubeOps，支持多副本部署；新增 <code>cubeopscli</code> 命令行工具，节点隔离、操作记录与异构节点组管理更清晰。</p></div></div>
+
+                <div class="tip"><strong>为什么组件多版本很重要：</strong>没有它，每次升级计算节点都可能让旧模板或快照失效；有了版本记录与历史组件，升级可以逐步进行，存量工件不被迫重建。</div>
+            </section>
+
+            <section class="concept-section" id="enhancements">
+                <h2><span class="section-num">3</span>增强与优化</h2>
+                <p class="lead">v0.7.0 的增强集中在存储、网络、SDK 与 CubeOps。</p>
+                <div class="table-wrap">
+                    <table class="feature-table table-compact">
+                        <thead><tr><th>领域</th><th>主要增强</th><th>使用提示</th></tr></thead>
+                        <tbody><tr><td>模板与存储</td><td>S3 后端 COW 快照；私有 HTTP 镜像仓库；内置 MinIO 作为默认 S3 卷后端，也支持自定义 S3</td><td>S3 是当时跨节点恢复的前提；私有仓库要配置证书与凭据</td></tr><tr><td>生命周期与控制</td><td>节点从调度中移除；组件多版本记录</td><td>节点维护先停止新调度，再处理存量沙箱</td></tr><tr><td>网络与安全</td><td>运行中沙箱动态策略更新；CubeEgress L7 自定义端口；CubeVS 同子网 MAC 学习；CubeProxy 自定义管理端口与 gRPC</td><td>动态策略适合频繁变更的出网规则；自定义端口要同步防火墙</td></tr><tr><td>SDK</td><td>Go / Node 支持 Volume CRUD 与 <code>volumeMounts</code>；Go / Node / Python 支持模板别名；Go <code>Files.ForUser</code>；Node 运行时超时；Python <code>distribution_scope</code>；修复 Go 私有沙箱 token 传递与 Node <code>Authorization</code> 头；clone 快照延迟清理引用计数</td><td>多语言 SDK 的能力差异在这一版明显收窄</td></tr><tr><td>部署与运行时</td><td>日志轮转可配置；内核与 guest 镜像独立发布</td><td>内核与 guest 镜像要按兼容矩阵配套</td></tr><tr><td>WebUI / CubeOps</td><td>节点隔离与操作记录；CubeOps 节点管理与双副本默认</td><td>CubeOps 从可选组件变成运维主入口</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="info"><strong>网络重构的迁移点：</strong>NetworkAgent 合并进 Cubelet 后，自定义网络脚本、systemd 单元与监控项都要按新进程模型调整；旧脚本若还假设独立 NetworkAgent，会出现启动或策略下发失败。</div>
+            </section>
+
+            <section class="concept-section" id="fixes">
+                <h2><span class="section-num">4</span>修复与稳定性</h2>
+                <p class="lead">v0.7.0 的修复集中在暂停 / 恢复一致性、快照性能与网络恢复。</p>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>领域</th><th>代表性修复</th></tr></thead>
+                        <tbody><tr><td>生命周期</td><td>暂停 / 恢复状态不一致；僵尸进程；删除失败；节点重启后 TAP 恢复失败</td></tr><tr><td>快照</td><td>快照性能；clone 快照延迟清理改为引用计数；模板缓存并发创建竞态</td></tr><tr><td>网络</td><td>暂停 / 恢复与节点重启时的 TAP 恢复；日志轮转配置损坏</td></tr><tr><td>SDK</td><td>Python SDK 端到端覆盖扩展；Go 私有沙箱 token 传递；Node <code>Authorization</code> 头</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="warning"><strong>升级后先回归暂停 / 恢复：</strong>这一版改动最大的就是跨节点状态持久化与 TAP 生命周期；升级后优先验证 A 节点暂停 → B 节点恢复、节点重启后 TAP 重建、clone 快照删除链。</div>
+            </section>
+
+            <section class="concept-section" id="upgrade">
+                <h2><span class="section-num">5</span>升级与采用建议</h2>
+                <p class="lead">v0.7.0 的升级重点是「共享存储就绪 + 组件版本兼容 + 网络进程模型调整」。</p>
+
+                <h3>5.1 升级前检查</h3>
+                <ul>
+                    <li><strong>共享存储：</strong>跨节点暂停恢复需要 S3 兼容对象存储；确认所有计算节点可访问同一桶，MinIO 或自建 S3 均可。</li>
+                    <li><strong>组件版本：</strong>确认模板 / 快照记录的依赖版本在目标节点仍保留；不要把历史组件一次性清掉。</li>
+                    <li><strong>网络：</strong>NetworkAgent 已合并进 Cubelet；检查自定义 systemd 单元、网络脚本、监控采集是否还引用旧进程。</li>
+                    <li><strong>CubeOps：</strong>节点管理迁移到 CubeOps；升级后确认 <code>cubeopscli</code> 能列出节点、隔离节点并查看操作记录。</li>
+                </ul>
+
+                <h3>5.2 采用顺序</h3>
+                <div class="timeline">
+                    <div class="timeline-item done"><span class="timeline-time">Step 1</span><h4>准备 S3</h4><p>先验证桶权限、带宽与所有节点连通性。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 2</span><h4>升级控制面</h4><p>启用 CubeOps 多副本，迁移节点管理。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 3</span><h4>升级计算节点</h4><p>保留历史组件版本，先小批量验证旧模板 / 快照。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 4</span><h4>回归跨节点</h4><p>A 暂停 → B 恢复、跨节点快照启动、节点重启 TAP 重建。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 5</span><h4>规划 0.8 / 0.9</h4><p>S3 预览路径后续被 JuiceFS / Cubestor 取代，提前规划迁移。</p></div>
+                </div>
+
+                <p>跨节点条件与快照链细节见 <a href="snapshots.html#cross-node">第 06 章跨节点</a>；CubeOps 与 CLI 见 <a href="operations.html#cli">第 12 章管理工具</a>。</p>
+            </section>
+
+            <section class="concept-section" id="pitfalls">
+                <h2><span class="section-num">6</span>易错点、记忆卡片与自测</h2>
+                <div class="warning"><strong>1. 跨节点暂停恢复依赖 S3。</strong>没有共享对象存储就无法换节点恢复；这不是无状态功能。</div>
+                <div class="warning"><strong>2. 组件多版本不是永久兼容。</strong>节点保留历史组件，但清理策略、磁盘空间与安全更新仍要治理；不要把旧版本无限期堆积。</div>
+                <div class="warning"><strong>3. NetworkAgent 已合并进 Cubelet。</strong>旧网络脚本、systemd 单元、监控项要同步改，否则节点启动或策略下发会失败。</div>
+                <div class="warning"><strong>4. S3 路径是预览。</strong>v0.8 / v0.9 已用 JuiceFS / Cubestor 演进；新项目不要按 v0.7 的 S3 路径设计长期架构。</div>
+
+                <h3>6.1 记忆卡片</h3>
+                <div class="memory-grid"><div class="memory-card"><b>v0.7 两件事</b>跨节点暂停恢复 + 组件多版本共存。一个解决「沙箱能换机」，一个解决「升级不废工件」。</div><div class="memory-card"><b>S3 是前提</b>跨节点恢复依赖共享对象存储；没有 S3 就只能在原节点恢复。</div><div class="memory-card"><b>NetworkAgent 合并</b>网络代理进入 Cubelet，RPC 更少、TAP 生命周期更集中，但自定义脚本要迁移。</div><div class="memory-card"><b>CubeOps 独立</b>节点管理、隔离、操作记录从控制面拆出，CubeOps 支持多副本与 cubeopscli。</div><div class="memory-card"><b>历史路径</b>S3 预览后来被 JuiceFS / Cubestor 取代，新项目不要照搬。</div></div>
+
+                <h3>6.2 自测</h3>
+                <div class="quiz"><h4>自测</h4><details><summary>v0.7.0 的跨节点暂停恢复依赖什么基础设施？</summary><p>依赖 S3 兼容共享对象存储，把沙箱内存与文件系统状态持久化；默认内置 MinIO，也支持自建 S3。没有共享存储就无法换节点恢复。</p></details><details><summary>组件多版本共存解决了什么升级问题？</summary><p>模板与快照记录依赖版本，计算节点保留历史组件；升级后旧模板 / 快照仍可用，不需要因为节点升级而全部重建。</p></details><details><summary>NetworkAgent 合并进 Cubelet 后，运维上要注意什么？</summary><p>旧的自定义网络脚本、systemd 单元与监控项要按新进程模型调整；否则节点启动、TAP 重建或策略下发可能失败。</p></details><details><summary>为什么 v0.7 的 S3 路径不适合作为今天的长期架构？</summary><p>它是预览能力，后续 v0.8 用 JuiceFS、v0.9 用 Cubestor 演进，并且 v0.9 已废弃 backend=s3；新项目应按 Cubestor / JuiceFS 设计。</p></details><details><summary>CubeOps 在 v0.7 的角色发生了什么变化？</summary><p>节点管理从控制面移入 CubeOps，支持多副本与 cubeopscli；它从辅助组件变成运维主入口。</p></details></div>
+            </section>
+
+            <div id="page-pager" class="page-pager"></div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container footer-inner">
+            <span>CubeSandbox 学习指南 · 基于官方中文文档整理</span>
+            <span>·</span>
+            <a href="index.html">返回知识地图</a>
+            <span>·</span>
+            <a href="https://cubesandbox.com/zh/guide/introduction" target="_blank" rel="noopener">官方文档</a>
+        </div>
+    </footer>
+
+    <button id="back-to-top" aria-label="回到顶部">↑</button>
+</body>
+</html>

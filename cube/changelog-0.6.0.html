@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>更新日志 · v0.6.0 | CubeSandbox 学习指南</title>
+    <meta name="description" content="CubeSandbox v0.6.0 更新日志：K8s 部署预览、E2B 兼容 Volume 框架、模板别名、节点隔离与 CubeOps 独立。">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4L58 18L32 32L6 18Z' fill='%238BB8E8'/%3E%3Cpath d='M6 18L32 32V60L6 46Z' fill='%2339619B'/%3E%3Cpath d='M58 18L32 32V60L58 46Z' fill='%235D99D4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script src="navigation.js" defer></script>
+</head>
+<body>
+    <div id="reading-progress"></div>
+
+    <header>
+        <div class="container">
+            <h1>
+                <svg class="cube-logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" fill="#8BB8E8"/>
+                    <path d="M6 18L32 32V60L6 46V18Z" fill="#39619B"/>
+                    <path d="M58 18L32 32V60L58 46V18Z" fill="#5D99D4"/>
+                    <path d="M32 4L58 18L32 32L6 18L32 4Z" stroke="#E9EEF6" stroke-opacity=".55" stroke-width="1.2"/>
+                    <path d="M32 32V60M6 18L32 32L58 18" stroke="#E9EEF6" stroke-opacity=".35" stroke-width="1.2"/>
+                </svg>
+                <span>更新日志 · v0.6.0</span>
+            </h1>
+            <p class="subtitle">92 个提交、31 位贡献者：v0.6.0 用 K8s 预览、E2B 兼容 Volume 框架、模板别名、节点隔离与 CubeOps 独立，把六项生产能力推向台前。</p>
+            <div class="header-badges">
+                <span class="badge badge-outline">CubeSandbox 学习指南</span>
+                <span class="badge badge-outline">v0.6.0 · 2026-07-24</span>
+                <span class="badge badge-outline">92 Commits · 31 位贡献者</span>
+            </div>
+        </div>
+    </header>
+
+    <div id="navigation-container">
+        <nav class="main-nav" id="main-nav">
+            <div class="nav-container">
+                <div class="nav-mobile">
+                    <button class="nav-menu-btn" id="nav-menu-btn" aria-label="打开导航菜单" aria-expanded="false">
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                        <span class="hamburger"></span>
+                    </button>
+                    <span class="nav-current-page" id="nav-current-page">v0.6.0</span>
+                </div>
+                <div class="nav-groups">
+                    <a class="nav-home" href="index.html">首页</a>
+                    <div class="nav-group" data-group="入门">
+                        <button class="nav-group-btn" aria-expanded="false">入门</button>
+                        <div class="nav-dropdown">
+                            <a href="intro.html"><span>入门与快速开始</span><span class="nav-num">01</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="部署">
+                        <button class="nav-group-btn" aria-expanded="false">部署</button>
+                        <div class="nav-dropdown">
+                            <a href="deploy-basic.html"><span>部署基础</span><span class="nav-num">02</span></a>
+                            <a href="k8s.html"><span>Kubernetes 部署</span><span class="nav-num">03</span></a>
+                            <a href="deploy-cloud.html"><span>云上与离线部署</span><span class="nav-num">04</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="核心概念">
+                        <button class="nav-group-btn" aria-expanded="false">核心概念</button>
+                        <div class="nav-dropdown">
+                            <a href="concepts.html"><span>生命周期与 QoS</span><span class="nav-num">05</span></a>
+                            <a href="snapshots.html"><span>快照与跨机迁移</span><span class="nav-num">06</span></a>
+                            <a href="templates.html"><span>模板与镜像</span><span class="nav-num">07</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="开发接入">
+                        <button class="nav-group-btn" aria-expanded="false">开发接入</button>
+                        <div class="nav-dropdown">
+                            <a href="tutorials.html"><span>教程与 SDK</span><span class="nav-num">08</span></a>
+                            <a href="network.html"><span>网络策略</span><span class="nav-num">09</span></a>
+                            <a href="security.html"><span>安全与鉴权</span><span class="nav-num">10</span></a>
+                            <a href="storage.html"><span>存储 Volume</span><span class="nav-num">11</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="运维与观测">
+                        <button class="nav-group-btn" aria-expanded="false">运维与观测</button>
+                        <div class="nav-dropdown">
+                            <a href="operations.html"><span>管理与运维</span><span class="nav-num">12</span></a>
+                            <a href="observability.html"><span>可观测性</span><span class="nav-num">13</span></a>
+                            <a href="metrics.html"><span>指标与性能</span><span class="nav-num">14</span></a>
+                            <a href="troubleshooting.html"><span>故障排查</span><span class="nav-num">15</span></a>
+                        </div>
+                    </div>
+                    <div class="nav-group" data-group="更新日志">
+                        <button class="nav-group-btn" aria-expanded="false">更新日志</button>
+                        <div class="nav-dropdown">
+                            <a href="changelog-0.9.0.html"><span>v0.9.0 · 当前版本</span><span class="nav-num">12-11</span></a>
+                            <a href="changelog-0.8.0.html"><span>v0.8.0 · 跨机与可观测</span><span class="nav-num">11-12</span></a>
+                            <a href="changelog-0.7.0.html"><span>v0.7.0 · 跨机与多版本</span><span class="nav-num">08-28</span></a>
+                            <a href="changelog-0.6.0.html"><span>v0.6.0 · K8s 与 Volume</span><span class="nav-num">07-24</span></a>
+                            <a href="changelog-0.5.0.html"><span>v0.5.0 · AutoPause 与 ARM</span><span class="nav-num">07-03</span></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="nav-mobile-panel" id="nav-mobile-panel"></div>
+            </div>
+        </nav>
+    </div>
+
+    <main>
+        <div class="container">
+            <div class="page-hero">
+                <span class="badge badge-primary">更新日志</span>
+                <h1>K8s 部署、Volume 框架与 CubeOps</h1>
+                <p>v0.6.0 是「走向生产」的一版：K8s 部署进入预览，Volume 插件接口定型，模板别名、Host 可配置、节点隔离与 CubeOps 独立一起补齐部署与运维短板。</p>
+                <div class="page-meta">
+                    <span>📅 2026-07-24</span>
+                    <span>📦 92 Commits · 31 位贡献者</span>
+                    <span>🎯 K8s 预览、Volume 框架与运维解耦</span>
+                </div>
+                <p class="page-meta" style="margin-top:.75rem"><span>来源：<a href="https://cubesandbox.com/zh/changelog/v0.6.0" target="_blank" rel="noopener">官方 v0.6.0 Changelog</a> · <a href="https://github.com/TencentCloud/CubeSandbox/releases/tag/v0.6.0" target="_blank" rel="noopener">GitHub Release</a>；本页为学习站二次整理，细节以官方发布说明为准。</span></p>
+            </div>
+
+            <div class="toc">
+                <h3>本页导航</h3>
+                <ul>
+                        <li><a href="#overview">1. 版本定位与关键数据</a></li>
+                        <li><a href="#features">2. 六项核心特性</a></li>
+                        <li><a href="#enhancements">3. 增强与优化</a></li>
+                        <li><a href="#fixes">4. 修复与稳定性</a></li>
+                        <li><a href="#upgrade">5. 升级与采用建议</a></li>
+                        <li><a href="#pitfalls">6. 易错点、记忆卡片与自测</a></li>
+                </ul>
+            </div>
+
+            <section class="concept-section" id="overview">
+                <h2><span class="section-num">1</span>版本定位与关键数据</h2>
+                <p class="lead">v0.6.0 的关键词是<strong>「走向生产」</strong>：K8s 部署进入预览，E2B 兼容的 Volume 框架落地，模板别名、Host 可配置、节点隔离与 CubeOps 独立成服一起补齐部署与运维短板。</p>
+
+                <div class="stat-grid">
+                    <div class="stat"><div class="stat-value">92</div><div class="stat-label">Commits</div></div>
+                    <div class="stat"><div class="stat-value">31</div><div class="stat-label">贡献者</div></div>
+                    <div class="stat"><div class="stat-value">6</div><div class="stat-label">核心特性</div></div>
+                    <div class="stat"><div class="stat-value">07-24</div><div class="stat-label">2026 发布</div></div>
+                </div>
+
+                <h3>1.1 版本定位</h3>
+                <p>v0.6.0 把 CubeSandbox 从「单机 / 脚本部署」推进到「K8s 预览 + 可插拔存储 + 可运维节点」。它不是 v0.9 那种架构换代，但很多今天仍在用的接口与组件是在这一版定型的：Volume 插件 Hook、模板别名、<code>node isolate</code>、CubeOps 独立服务。</p>
+
+                <h3>1.2 版本脉络</h3>
+                <div class="timeline"><div class="timeline-item done"><span class="timeline-time">2026-07-03</span><h4><a href="changelog-0.5.0.html">v0.5.0</a></h4><p>AutoPause、ARM64、Terraform 部署</p></div><div class="timeline-item done"><span class="timeline-time">2026-07-24</span><h4><a href="changelog-0.6.0.html">v0.6.0</a> <span class="badge badge-primary">当前页</span></h4><p>K8s 预览、Volume 框架、CubeOps 独立</p></div><div class="timeline-item done"><span class="timeline-time">2026-08-28</span><h4><a href="changelog-0.7.0.html">v0.7.0</a></h4><p>跨节点暂停恢复、组件多版本</p></div><div class="timeline-item done"><span class="timeline-time">2026-11-12</span><h4><a href="changelog-0.8.0.html">v0.8.0</a></h4><p>JuiceFS COW、调度插件、指标日志</p></div><div class="timeline-item done"><span class="timeline-time">2026-12-11</span><h4><a href="changelog-0.9.0.html">v0.9.0</a></h4><p>Cubestor、跨节点恢复、动态规格</p></div></div>
+
+                <h3>1.3 版本信息</h3>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>项目</th><th>内容</th></tr></thead>
+                        <tbody><tr><td>发布日期</td><td>2026-07-24</td></tr><tr><td>发布规模</td><td>92 个提交、31 位贡献者、6 项核心特性</td></tr><tr><td>版本主题</td><td>K8s 部署预览、Volume 框架、模板别名、节点隔离、CubeOps 独立</td></tr><tr><td>关键新增</td><td>Helm Chart、Create / Destroy / Attach / Detach 卷 Hook、Binary / RPC 插件、模板别名、<code>network.maskRequestHost</code>、<code>cubemastercli node isolate</code>、CubeOps 独立服务</td></tr><tr><td>为后续铺路</td><td>v0.7 的跨节点、v0.8 的调度插件、v0.9 的 per-node StatefulSet 都建立在这一版的接口与组件拆分上</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="info"><strong>K8s 是预览：</strong>v0.6.0 的 Helm Chart 支持 TKE、标准 K8s 与 k3s，但仍是预览能力；生产化改造要到 v0.9 的 per-node StatefulSet、Pod Network 与 nodeRollout 才完成。</div>
+            </section>
+
+            <section class="concept-section" id="features">
+                <h2><span class="section-num">2</span>六项核心特性</h2>
+                <p class="lead">六项核心特性覆盖部署、存储、模板、网络、节点与运维六个面。</p>
+                <div class="feature-grid"><div class="feature-item"><span class="feature-icon">☸️</span><h4>K8s 部署（预览）</h4><p>通过 Helm Chart 将控制面与计算节点部署到腾讯云 TKE、标准 K8s 或 k3s；支持滚动升级、灰度发布等原生运维方式。</p></div><div class="feature-item"><span class="feature-icon">💾</span><h4>兼容 E2B 的 Volume 框架</h4><p>提供 Create / Destroy / Attach / Detach 四个 Hook，支持 Binary / RPC 两种插件形态；用户可以自定义后端存储方案。</p></div><div class="feature-item"><span class="feature-icon">🏷️</span><h4>模板别名</h4><p>创建模板时可设置别名，并通过别名创建沙箱；当时仅 Python SDK 支持。</p></div><div class="feature-item"><span class="feature-icon">🌐</span><h4>入向请求 Host 可配置</h4><p><code>network.maskRequestHost</code> 可指定转发给沙箱内服务的 Host，兼容依赖 Host 路由 / 校验的应用。</p></div><div class="feature-item"><span class="feature-icon">🚧</span><h4>计算节点隔离</h4><p><code>cubemastercli node isolate &lt;node-id&gt;</code> 将节点从调度层面隔离，存量沙箱不受影响。</p></div><div class="feature-item"><span class="feature-icon">🧰</span><h4>CubeOps 独立成服</h4><p>将运维与 Web 控制台逻辑从 CubeAPI 解耦，使 CubeAPI 更轻量，运维入口更独立。</p></div></div>
+
+                <div class="tip"><strong>Volume 框架的意义：</strong>它把「卷从哪来、怎么挂、什么时候 detach」抽象成四个 Hook，并允许 Binary / RPC 两种进程形态。今天 v0.9 的 S3 / JuiceFS / NFS / COS 插件都沿用了这套抽象。</div>
+            </section>
+
+            <section class="concept-section" id="enhancements">
+                <h2><span class="section-num">3</span>增强与优化</h2>
+                <p class="lead">v0.6.0 的增强主要集中在生产可用性、元数据选择与运行时安全。</p>
+                <div class="table-wrap">
+                    <table class="feature-table table-compact">
+                        <thead><tr><th>领域</th><th>主要增强</th><th>使用提示</th></tr></thead>
+                        <tbody><tr><td>生命周期</td><td>暂停状态沙箱可删除</td><td>清理闲置资源更安全</td></tr><tr><td>元数据</td><td>新增 PostgreSQL 元数据后端</td><td>多一种生产数据库选择；迁移前确认 schema 与版本</td></tr><tr><td>运行时</td><td>cgroup v1 升级到 v2；Cubelet 状态存储动态扩容</td><td>老节点要确认内核与 cgroup 模式；状态存储会随沙箱数增长</td></tr><tr><td>安全</td><td>修复 CVE 安全漏洞</td><td>升级时把安全修复纳入验收</td></tr><tr><td>部署</td><td>K8s Helm Chart；Host 转发可配置</td><td>Host 路由应用需要显式配置 maskRequestHost</td></tr><tr><td>运维</td><td>节点隔离；CubeOps 独立</td><td>节点维护先 isolate，再做排空 / 销毁</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="warning"><strong>cgroup v2 迁移：</strong>从 v1 升到 v2 会影响资源统计、限额与部分运行时行为；升级前确认节点内核、容器运行时与监控采集都支持 v2。</div>
+            </section>
+
+            <section class="concept-section" id="fixes">
+                <h2><span class="section-num">4</span>修复与稳定性</h2>
+                <p class="lead">v0.6.0 的修复以安全、元数据与运行时稳定性为主；官方 release notes 没有像 v0.9 那样按域列出大量条目，这里只保留升级相关项。</p>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead><tr><th>领域</th><th>代表性变化</th></tr></thead>
+                        <tbody><tr><td>安全</td><td>修复 CVE；建议把安全修复作为升级的主要理由之一</td></tr><tr><td>生命周期</td><td>暂停状态沙箱可以删除，减少长期占用</td></tr><tr><td>元数据</td><td>PostgreSQL 后端可用；升级时注意 schema 版本</td></tr><tr><td>运行时</td><td>cgroup v2 支持；Cubelet 状态存储动态扩容</td></tr><tr><td>部署</td><td>K8s Helm Chart 预览；Host 转发可配置</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="info"><strong>历史资料有限：</strong>v0.6.0 的修复条目在官方 release notes 中没有 v0.9 那样的完整分域清单；本页只整理对升级判断有影响的变化，细节以官方 release 为准。</div>
+            </section>
+
+            <section class="concept-section" id="upgrade">
+                <h2><span class="section-num">5</span>升级与采用建议</h2>
+                <p class="lead">v0.6.0 的升级重点是「K8s 预览可用、Volume 插件接口、CubeOps 拆分与 cgroup v2」。</p>
+
+                <h3>5.1 升级前检查</h3>
+                <ul>
+                    <li><strong>K8s：</strong>确认集群版本、CNI、存储与 Helm 版本满足 Chart 要求；v0.6 的 K8s 仍是预览，不要直接当生产基线。</li>
+                    <li><strong>Volume 插件：</strong>按 Create / Destroy / Attach / Detach 四个 Hook 检查现有插件；Binary / RPC 形态要匹配。</li>
+                    <li><strong>CubeOps：</strong>运维与 Web 控制台从 CubeAPI 拆出；升级后确认新服务、鉴权与入口。</li>
+                    <li><strong>cgroup：</strong>确认节点已切到 v2，监控与运行时兼容。</li>
+                    <li><strong>元数据：</strong>如切 PostgreSQL，先备份并验证 schema。</li>
+                </ul>
+
+                <h3>5.2 采用顺序</h3>
+                <div class="timeline">
+                    <div class="timeline-item done"><span class="timeline-time">Step 1</span><h4>先升单机 / 裸金属</h4><p>验证 Volume 插件与 cgroup v2，再考虑 K8s。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 2</span><h4>试 K8s 预览</h4><p>在测试集群用 Helm 安装，验证滚动与灰度。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 3</span><h4>接 CubeOps</h4><p>迁移运维入口，验证节点隔离与操作记录。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 4</span><h4>验证模板别名</h4><p>Python SDK 先用别名创建沙箱；其他 SDK 后续版本才补齐。</p></div>
+                    <div class="timeline-item done"><span class="timeline-time">Step 5</span><h4>规划 0.7+</h4><p>跨节点、调度插件与 per-node StatefulSet 都在后续版本。</p></div>
+                </div>
+
+                <p>K8s 的现代部署形态见 <a href="k8s.html">第 03 章</a>；Volume 插件接口见 <a href="storage.html#plugins">第 11 章插件</a>；节点隔离见 <a href="operations.html#node-lifecycle">第 12 章节点生命周期</a>。</p>
+            </section>
+
+            <section class="concept-section" id="pitfalls">
+                <h2><span class="section-num">6</span>易错点、记忆卡片与自测</h2>
+                <div class="warning"><strong>1. K8s 仍是预览。</strong>v0.6 的 Chart 能装、能滚动，但计算面还不是 v0.9 的 per-node StatefulSet，也没有 Pod Network 默认与 nodeRollout；生产部署不要照搬。</div>
+                <div class="warning"><strong>2. 模板别名当时只有 Python SDK 支持。</strong>Go / Node 用户不要假设别名立即可用；后续版本才补齐。</div>
+                <div class="warning"><strong>3. 节点隔离不是删除。</strong><code>node isolate</code> 只停止新调度，存量沙箱继续运行；维护前还要处理存量沙箱。</div>
+                <div class="warning"><strong>4. CubeOps 独立后入口变了。</strong>运维与 Web 控制台从 CubeAPI 拆出；旧脚本、鉴权与反向代理要同步调整。</div>
+                <div class="warning"><strong>5. cgroup v2 不是无感升级。</strong>资源统计、限额与监控采集都可能变化；先在测试节点验证。</div>
+
+                <h3>6.1 记忆卡片</h3>
+                <div class="memory-grid"><div class="memory-card"><b>v0.6 六个关键词</b>K8s 预览、Volume 框架、模板别名、Host 可配置、节点隔离、CubeOps 独立。</div><div class="memory-card"><b>Volume 四 Hook</b>Create / Destroy / Attach / Detach；插件可以是 Binary 或 RPC。</div><div class="memory-card"><b>别名先支持 Python</b>当时只有 Python SDK 能用模板别名；其他 SDK 后续补齐。</div><div class="memory-card"><b>isolate ≠ drain</b>隔离只停新调度，存量沙箱不动；维护还要清理存量。</div><div class="memory-card"><b>K8s 是预览</b>现代生产形态要到 v0.9 的 per-node StatefulSet。</div></div>
+
+                <h3>6.2 自测</h3>
+                <div class="quiz"><h4>自测</h4><details><summary>v0.6.0 的 Volume 框架抽象了哪四个 Hook？</summary><p>Create、Destroy、Attach、Detach；插件支持 Binary 与 RPC 两种形态，用户可以自定义后端存储。</p></details><details><summary><code>node isolate</code> 和 <code>node drain</code> 有什么区别？</summary><p><code>node isolate</code> 只把节点从调度层面隔离，阻止新沙箱调度到该节点，存量沙箱继续运行；<code>drain</code> 会驱逐 Pod / 工作负载。维护前应先用 isolate 停止新调度，再处理存量沙箱。</p></details><details><summary>为什么 v0.6.0 的 K8s 部署不能直接当生产基线？</summary><p>它只是预览：Helm Chart 能安装与滚动，但计算面尚未采用 v0.9 的 per-node StatefulSet、Pod Network 默认与 nodeRollout 灰度，生产化能力不完整。</p></details><details><summary>CubeOps 独立成服对升级有什么影响？</summary><p>运维与 Web 控制台从 CubeAPI 拆出，部署多了一个服务；旧脚本、鉴权、反向代理与监控要同步调整。</p></details><details><summary>cgroup v1 升级到 v2 为什么要先验证？</summary><p>资源统计、限额、运行时行为与监控采集都可能变化；不验证就升级可能导致配额或指标异常。</p></details></div>
+            </section>
+
+            <div id="page-pager" class="page-pager"></div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container footer-inner">
+            <span>CubeSandbox 学习指南 · 基于官方中文文档整理</span>
+            <span>·</span>
+            <a href="index.html">返回知识地图</a>
+            <span>·</span>
+            <a href="https://cubesandbox.com/zh/guide/introduction" target="_blank" rel="noopener">官方文档</a>
+        </div>
+    </footer>
+
+    <button id="back-to-top" aria-label="回到顶部">↑</button>
+</body>
+</html>
