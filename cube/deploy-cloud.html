@@ -23,10 +23,11 @@
                 </svg>
                 <span>云上、离线与开发环境</span>
             </h1>
-            <p class="subtitle">三条路线把 CubeSandbox 跑起来：腾讯云 Terraform 集群、纯离线安装、本地 QEMU 开发虚机</p>
+            <p class="subtitle">v0.9.0 生产首选 Kubernetes/Helm 与「K8s 控制面 + 物理机 systemd 数据面」混合部署；腾讯云 Terraform 部署器已弃用，仅作历史参考。另含离线安装与本地 QEMU 开发环境</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
                 <span class="badge badge-outline">第 04 章</span>
+                <span class="badge badge-outline">v0.9.0</span>
             </div>
         </div>
     </header>
@@ -95,54 +96,67 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 04 章</span>
                 <h1>云上、离线与开发环境</h1>
-                <p>第 02、03 章解决的是「单机 / 裸金属 / Kubernetes」怎么装；本章解决另外三类真实场景：想一键在云上拉起高可用集群、目标机器完全没有公网、或者你只有一台本地开发机。三者不是替代关系，而是<strong>环境约束不同</strong>。读完后你能针对手头条件选对路线，并独立跑通「腾讯云 Terraform 集群 / 离线部署 / 本地 QEMU 虚机」中的任意一条。</p>
+                <p>第 02、03 章解决「单机 / 裸金属 / Kubernetes」怎么装；本章补齐另外三类真实环境：云上生产优先走 <strong>Kubernetes/Helm</strong> 或<strong>混合部署</strong>（K8s 控制面 + 物理机 systemd 数据面），无公网环境走<strong>离线安装</strong>，只有一台本地机器时用 <strong>QEMU 开发虚机</strong>。腾讯云 Terraform 部署器在 v0.9.0 已弃用、计划 v1.0.0 移除，本章只把它作为<strong>历史参考</strong>。</p>
                 <div class="page-meta">
-                    <span>📖 预计 45 分钟</span>
+                    <span>📖 预计 50 分钟</span>
                     <span>🎯 难度：进阶</span>
-                    <span>🧩 覆盖 4 个官方页面</span>
+                    <span>🧩 覆盖 6 个官方页面</span>
+                    <span>🏷️ 对齐 v0.9.0</span>
                 </div>
+            </div>
+
+            <div class="danger">
+                <strong>v0.9.0 重要变更：腾讯云 Terraform 部署器已弃用，计划在 v1.0.0 移除。</strong>
+                新部署请改用 <a href="#k8s-defaults">Kubernetes/Helm</a>，或 <a href="deploy-basic.html#hybrid">「K8s 控制面 + 物理机 systemd 数据面」混合部署</a>。Terraform 路线仅保留为历史参考，<strong>不再作为生产首选，也不与推荐路线并列</strong>。v1.0.0 GA 计划于 2027 年 1 月上旬发布。
             </div>
 
             <div class="toc">
                 <h3>本节导航</h3>
                 <ul>
-                    <li><a href="#routes">1. 三条路线怎么选</a></li>
-                    <li><a href="#tc-arch">2. 腾讯云集群：架构与默认资源</a></li>
-                    <li><a href="#tc-sg">3. 安全组与网络暴露</a></li>
-                    <li><a href="#tc-start">4. 前置条件与快速开始</a></li>
-                    <li><a href="#tc-vars">5. 变量、计费与成本</a></li>
-                    <li><a href="#tc-phases">6. 部署阶段、重试与验证</a></li>
-                    <li><a href="#tc-dns">7. E2B 与 cube.app 域名解析</a></li>
-                    <li><a href="#offline-flow">8. 离线部署：五步流程</a></li>
-                    <li><a href="#offline-images">9. 离线部署：镜像清单与运维</a></li>
-                    <li><a href="#dev-env">10. 开发环境：QEMU 虚机</a></li>
-                    <li><a href="#downloads">11. 下载与 Release</a></li>
-                    <li><a href="#pitfalls">12. 易错点与记忆卡片</a></li>
-                    <li><a href="#quiz">13. 自测题</a></li>
+                    <li><a href="#routes">1. 路线怎么选</a></li>
+                    <li><a href="#k8s-defaults">2. v0.9.0 新装默认</a></li>
+                    <li><a href="#hybrid">3. 混合部署：控制面 + 数据面</a></li>
+                    <li><a href="#tf-history">4. 腾讯云 Terraform（历史参考）</a></li>
+                    <li><a href="#offline-flow">5. 离线部署：五步流程</a></li>
+                    <li><a href="#offline-images">6. 离线部署：混合顺序与镜像清单</a></li>
+                    <li><a href="#upgrade">7. 升级到 v0.9.0</a></li>
+                    <li><a href="#dev-env">8. 开发环境：QEMU 虚机</a></li>
+                    <li><a href="#downloads">9. 下载与 Release</a></li>
+                    <li><a href="#pitfalls">10. 易错点与记忆卡片</a></li>
+                    <li><a href="#quiz">11. 自测题</a></li>
                 </ul>
             </div>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="routes">
-                <h2><span class="section-num">1</span>三条路线怎么选</h2>
-                <p class="lead">先判断你的「环境约束」是什么，再决定用哪条路线。三条路线共享同一套 CubeSandbox 组件，差别只在于<strong>谁来提供 KVM/PVM 算力</strong>与<strong>依赖哪种网络</strong>。</p>
+                <h2><span class="section-num">1</span>路线怎么选</h2>
+                <p class="lead">先判断约束：控制面与数据面都在 K8s 上、控制面在 K8s 而数据面落在物理机、目标机器没有公网，还是只有一台本地开发机。注意<strong>离线不是一种拓扑</strong>，而是交付约束，可与 all-in-one、混合部署组合；Terraform 则是已弃用的历史路线。</p>
 
                 <div class="decision">
                     <div class="decision-card">
                         <span class="badge badge-primary">场景 A</span>
-                        <h4>腾讯云 Terraform 集群</h4>
-                        <p>需要一套高可用、可对外服务的沙箱集群，且接受按量计费。用发布包自带部署器一键拉起 TKE 控制面 + CVM PVM 计算节点。</p>
+                        <h4>Kubernetes / Helm</h4>
+                        <p>已有 K8s 集群，节点能提供 KVM。控制面与计算面都交给 Helm 管理；v0.9.0 新装默认多副本 HA、S3 制品存储与 Cubestor。</p>
                     </div>
                     <div class="decision-card">
-                        <span class="badge badge-teal">场景 B</span>
-                        <h4>离线部署</h4>
-                        <p>目标机器在内网机房 / 隔离网段，<strong>没有公网</strong>，但能拿到安装包与容器镜像。按正常流程安装，只是产物靠人工搬运。</p>
+                        <span class="badge badge-success">场景 B · 生产推荐</span>
+                        <h4>混合部署</h4>
+                        <p>控制面跑在 K8s，计算节点不加入 K8s，用 systemd 直接运行 Cubelet。避开 CNI、Pod 安全与 kubelet 驱逐对沙箱运行时的干扰。</p>
                     </div>
                     <div class="decision-card">
-                        <span class="badge badge-violet">场景 C</span>
-                        <h4>本地 QEMU 开发环境</h4>
-                        <p>只有一台 Linux 笔记本 / 工作站 / WSL 2，想体验或直接改代码，又不愿污染宿主机。在一次性虚机里随便折腾。</p>
+                        <span class="badge badge-teal">场景 C</span>
+                        <h4>离线安装</h4>
+                        <p>目标机器在内网 / 隔离网段，没有公网，但能人工搬运安装包、容器镜像与 Chart；可做 all-in-one，也可配合混合部署。</p>
                     </div>
+                    <div class="decision-card">
+                        <span class="badge badge-violet">场景 D</span>
+                        <h4>QEMU 开发环境</h4>
+                        <p>只有一台 Linux 笔记本 / 工作站 / WSL 2，想体验或改代码，又不愿污染宿主机。在一次性虚机里随便折腾。</p>
+                    </div>
+                </div>
+
+                <div class="warning">
+                    <strong>Terraform 不在推荐路线中。</strong>腾讯云 Terraform 部署器在 v0.9.0 已弃用、计划 v1.0.0 移除。它只适合理解存量环境与做迁移对照；新集群请选 A 或 B，需要无公网时再叠加 C。
                 </div>
 
                 <div class="table-wrap">
@@ -150,134 +164,283 @@
                         <thead>
                             <tr>
                                 <th>维度</th>
-                                <th>腾讯云 Terraform 集群</th>
-                                <th>离线部署</th>
-                                <th>本地 QEMU 开发环境</th>
+                                <th>Kubernetes / Helm</th>
+                                <th>混合部署（生产推荐）</th>
+                                <th>离线安装</th>
+                                <th>QEMU 开发</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <td>一句话定位</td>
-                                <td>云上托管控制面 + PVM 计算节点</td>
-                                <td>无公网机器上的标准安装</td>
-                                <td>一次性虚机，用完即弃</td>
+                                <td>控制面与计算面都在 K8s</td>
+                                <td>K8s 控制面 + systemd 数据面</td>
+                                <td>交付方式：无公网搬运产物</td>
+                                <td>一次性开发虚机</td>
                             </tr>
                             <tr>
-                                <td>前置网络</td>
-                                <td>能访问腾讯云 API</td>
-                                <td>内网即可（最好有内网软件源）</td>
-                                <td>宿主机需能开启 KVM 与嵌套虚拟化</td>
+                                <td>控制面位置</td>
+                                <td>K8s Pod / Helm</td>
+                                <td>K8s Pod / Helm</td>
+                                <td>取决于叠加的拓扑</td>
+                                <td>单机容器</td>
                             </tr>
                             <tr>
-                                <td>资源形态</td>
-                                <td>TKE + CVM + 云 MySQL / Redis + CLB</td>
-                                <td>裸金属 / 单机 / 多机集群</td>
-                                <td>宿主机上的一台 OpenCloudOS 9 虚机</td>
+                                <td>计算面位置</td>
+                                <td>K8s 计算节点 / StatefulSet</td>
+                                <td>物理机 / 裸金属 / VM，systemd</td>
+                                <td>取决于叠加的拓扑</td>
+                                <td>QEMU 虚机内</td>
                             </tr>
                             <tr>
-                                <td>是否生产可用</td>
-                                <td>默认 POC 配置，生产需扩规格</td>
-                                <td>是（与正常部署一致）</td>
+                                <td>生产可用</td>
+                                <td><span class="check">是</span>（按 values 配置）</td>
+                                <td><span class="check">是</span>，官方推荐</td>
+                                <td><span class="check">是</span>，与正常部署一致</td>
                                 <td><span class="cross">否</span>，仅开发 / 体验</td>
                             </tr>
                             <tr>
                                 <td>典型入口</td>
-                                <td><code>./terraform/tencentcloud/create.sh</code></td>
-                                <td><code>./install.sh</code></td>
+                                <td><code>helm upgrade --install</code></td>
+                                <td><code>helm</code> + <code>install-compute.sh</code></td>
+                                <td><code>install.sh</code> / <code>install-compute.sh</code></td>
                                 <td><code>./run_vm.sh</code> + <code>./login.sh</code></td>
                             </tr>
                             <tr>
-                                <td>对应官方页面</td>
-                                <td>腾讯云集群部署（Terraform）</td>
-                                <td>离线部署</td>
-                                <td>开发环境（QEMU 虚拟机）</td>
+                                <td>官方状态</td>
+                                <td>当前主线</td>
+                                <td>当前主线（推荐）</td>
+                                <td>当前主线（交付约束）</td>
+                                <td>当前主线（开发）</td>
                             </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>历史路线（不参与选型）</th><th>当前状态</th><th>处理方式</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>腾讯云 Terraform 部署器</td><td>v0.9.0 已弃用，计划 v1.0.0 移除；官方导航已移除</td><td>仅用于理解存量环境与迁移对照；新部署改用 Kubernetes/Helm 或混合部署</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="note">
-                    <strong>和第 02 章的关系：</strong>如果你只是要在<strong>一台普通云服务器（无 <code>/dev/kvm</code>）</strong>上验证，直接走第 02 章的 PVM 部署更快、更贴近生产，不必再套一层 QEMU 虚机。本章的三条路线是为了应对「集群化 / 无公网 / 只有本地机器」这三种额外约束。
+                    <strong>和第 02、03 章的关系：</strong>如果只是要在<strong>一台普通云服务器（无 <code>/dev/kvm</code>）</strong>上验证，直接走第 02 章的 PVM 部署更快。本章关注的是「生产控制面 / 混合数据面 / 无公网 / 只有本地机器」这些额外约束；混合部署的完整步骤见 <a href="deploy-basic.html#hybrid">部署基础的混合部署小节</a>，K8s 细节见 <a href="k8s.html">第 03 章</a>。
                 </div>
             </section>
 
             <!-- ============================================================ -->
-            <section class="concept-section" id="tc-arch">
-                <h2><span class="section-num">2</span>腾讯云集群：架构与默认资源</h2>
-                <p class="lead">部署器位于发布包顶层，用一套 Terraform 在腾讯云上拉起「托管控制面 + PVM 计算节点」的集群版：TKE 托管集群运行 <code>cube-master</code> / <code>cube-api</code> / <code>cube-ops</code> / <code>cube-proxy</code> / <code>cube-lifecycle-manager</code> / <code>cube-webui</code>，CVM 计算节点运行 <code>Cubelet</code> 实际承载沙箱，后端使用云数据库 MySQL + Redis，默认内网模式。</p>
-
-                <div class="arch-diagram">
-                    <div class="arch-label">公网 / Internet</div>
-                    <div class="arch-layer">
-                        <div class="arch-box security">跳板机 CVM<small>公网 IP · SSH:443 · 构建与堡垒</small></div>
-                        <div class="arch-box network">CLB（内网/公网）<small>cube-api :3000 · cube-proxy :80/443</small></div>
-                    </div>
-                    <div class="arch-connector strong">↓ 进入 VPC 10.0.0.0/16（默认内网模式）</div>
-                    <div class="arch-label">VPC 内网</div>
-                    <div class="arch-layer">
-                        <div class="arch-box compute tall">CVM 计算节点 ×N<small>Cubelet · network runtime · CubeEgress</small></div>
-                        <div class="arch-box control tall">TKE 托管集群<small>cube-master / cube-api / cube-ops</small><small>cube-proxy / cube-lifecycle-manager / cube-webui</small></div>
-                    </div>
-                    <div class="arch-layer">
-                        <div class="arch-box data">云数据库 MySQL 8.0<small>仅内网 :3306</small></div>
-                        <div class="arch-box data">云数据库 Redis 7.0<small>仅内网 :6379</small></div>
-                        <div class="arch-box storage dashed">CFS（可选）<small>ReadWriteMany 共享存储</small></div>
-                        <div class="arch-box obs dashed">TCR（可选）<small>组件镜像仓库</small></div>
-                    </div>
-                    <div class="arch-layer">
-                        <div class="arch-box network">NAT 网关 + EIP<small>整个 VPC 的公网出口</small></div>
-                    </div>
-                </div>
+            <section class="concept-section" id="k8s-defaults">
+                <h2><span class="section-num">2</span>v0.9.0 新装默认</h2>
+                <p class="lead">v0.9.0 把新装的默认基线从「单副本 POC」推到「多副本 HA + S3 制品存储 + Cubestor」。<strong>内置 MySQL / Redis / MinIO 的单副本形态只适合测试</strong>，生产必须换成外部高可用实例。</p>
 
                 <div class="stat-grid">
-                    <div class="stat"><div class="stat-value">2</div><div class="stat-label">PVM 计算节点（默认）</div></div>
-                    <div class="stat"><div class="stat-value">2</div><div class="stat-label">TKE worker（默认）</div></div>
-                    <div class="stat"><div class="stat-value">4</div><div class="stat-label">按角色拆分的安全组</div></div>
-                    <div class="stat"><div class="stat-value">200GB</div><div class="stat-label">每计算节点 CBS 数据盘</div></div>
-                    <div class="stat"><div class="stat-value">v1.34.1</div><div class="stat-label">TKE Kubernetes 版本</div></div>
+                    <div class="stat"><div class="stat-value">HA</div><div class="stat-label">控制面与 CubeProxy 默认多副本</div></div>
+                    <div class="stat"><div class="stat-value">S3</div><div class="stat-label">制品存储默认 <code>s3Backed=true</code></div></div>
+                    <div class="stat"><div class="stat-value">Cubestor</div><div class="stat-label">跨机存储默认开启</div></div>
+                    <div class="stat"><div class="stat-value">2027-01</div><div class="stat-label">v1.0.0 GA 计划</div></div>
                 </div>
 
-                <div class="warning">
-                    <strong>TKE worker 与 PVM 计算节点是两套资源。</strong><code>TENCENTCLOUD_TKE_NODE_COUNT</code> 是 TKE <strong>worker</strong> 数量，运行控制面 Pod；<code>TENCENTCLOUD_COMPUTE_NODE_COUNT</code> 是 <strong>PVM 计算节点</strong>数量，运行 Cubelet、执行 sandbox。两者独立配置，默认均为 <code>2</code>，但职责完全不同。
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead>
+                            <tr><th>项目</th><th>v0.9.0 新装默认</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>控制面</td><td>多副本 HA</td><td>控制面关键组件（<code>cube-master</code> / <code>cube-api</code> / <code>cube-ops</code>）默认多副本 HA；其余组件的副本数以 <code>values.yaml</code> 为准</td></tr>
+                            <tr><td>CubeProxy</td><td>多副本 HA</td><td>前置负载均衡；副本注册到 Redis，支持水平扩展</td></tr>
+                            <tr><td>制品存储</td><td><code>controlPlane.artifactStore.s3Backed: true</code></td><td>模板 / 快照制品默认写 S3；控制面与计算节点都必须能访问该 S3</td></tr>
+                            <tr><td>跨机存储</td><td><code>cubeCubestor.enabled: true</code></td><td>Cubestor 默认开启；旧集群若要保持关闭，显式设为 <code>false</code></td></tr>
+                            <tr><td>内置 MySQL / Redis</td><td>单副本</td><td>仅测试；生产用外部 HA MySQL / PostgreSQL 与 Redis</td></tr>
+                            <tr><td>内置 MinIO</td><td>单副本</td><td>仅测试；混合部署的外部计算节点无法直接访问内置 MinIO 的 Headless Service，应改用外部 S3 / COS / MinIO</td></tr>
+                            <tr><td>计算面</td><td>K8s StatefulSet 或混合 systemd</td><td>新版本按节点 Operator 管理 StatefulSet；混合部署则由 <code>install-compute.sh</code> 以 systemd 安装</td></tr>
+                        </tbody>
+                    </table>
                 </div>
 
-                <h3>默认配置创建的资源明细</h3>
-                <p>下表列出<strong>默认配置</strong>（地域 <code>ap-guangzhou</code>、可用区 <code>ap-guangzhou-6</code>、计算节点 2、TKE worker 2、无 CFS/TCR）下创建的云资源。所有资源均为<strong>按量计费</strong>。</p>
+<pre><code><span class="c"># v0.9.0 新装默认的关键 values</span>
+controlPlane:
+  artifactStore:
+    s3Backed: true
+
+cubeCubestor:
+  enabled: true</code></pre>
+
+                <div class="note">
+                    <strong>生命周期组件已收敛：</strong>v0.9.0 移除了独立生命周期管理组件。空闲超时检测由各节点 <code>Cubelet</code> 在本地完成；Helm values 与离线镜像清单中不再有对应项，升级时也不需要再部署或扩容它。
+                </div>
+
+                <div class="info">
+                    <strong>与原 Terraform 默认配置的对比：</strong>原 Terraform 部署器的默认是<strong>单副本 POC 配置</strong>——<code>TENCENTCLOUD_CUBEMASTER_REPLICAS=1</code>、<code>TENCENTCLOUD_CUBE_PROXY_REPLICAS=1</code>、云 MySQL / Redis 单实例、无 S3 制品存储。它适合快速演示，<strong>不能当作 v0.9.0 的生产基线</strong>。新装请使用多副本 HA、S3 制品存储与外部高可用依赖。
+                </div>
+
+                <div class="danger">
+                    <strong>不要把内置单副本组件带进生产。</strong>内置 MySQL / Redis / MinIO 只是为了让测试环境快速启动；生产使用它们会形成单点故障，也无法支撑多副本控制面与 CubeProxy 的共享状态。
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <section class="concept-section" id="hybrid">
+                <h2><span class="section-num">3</span>混合部署：控制面 + 数据面</h2>
+                <p class="lead"><strong>混合部署是 v0.9.0 推荐的生产形态</strong>：K8s 只跑控制面（Helm 安装，<code>cubeNode.enabled=false</code>），计算节点不加入 K8s，由 <code>install-compute.sh</code> 以 systemd 直接运行 Cubelet。这样沙箱运行时不受 CNI、Pod 安全准入、kubelet 驱逐与 Pod 重建的干扰。</p>
+
+                <div class="arch-diagram">
+                    <div class="arch-label">Kubernetes 控制面（Helm 管理）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box control">cube-master<small>调度编排 · 8089</small></div>
+                        <div class="arch-box control">cube-api<small>E2B 兼容 :3000</small></div>
+                        <div class="arch-box control">cube-proxy<small>沙箱入口 80/443/9090</small></div>
+                        <div class="arch-box control">cube-ops<small>节点管理 :3010</small></div>
+                    </div>
+                    <div class="arch-layer">
+                        <div class="arch-box data">MySQL / PostgreSQL</div>
+                        <div class="arch-box data">Redis</div>
+                        <div class="arch-box storage">S3 / COS / MinIO<small>制品与 Volume</small></div>
+                    </div>
+                    <div class="arch-connector strong">↕ 计算节点 → cube-master :8089 / cube-ops :3010；K8s → Cubelet :9999 · cube-proxy :20000-29999</div>
+                    <div class="arch-label">物理机 / 裸金属计算节点（systemd）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box compute">Cubelet<small>+ CubeShim</small></div>
+                        <div class="arch-box compute">CubeEgress</div>
+                        <div class="arch-box compute">ops-agent<small>:8890</small></div>
+                        <div class="arch-box storage dashed">cubestord / JuiceFS<small>可选 Cubestor</small></div>
+                    </div>
+                    <div class="arch-connector">↓ 计算节点访问对象存储 / 元数据引擎</div>
+                    <div class="arch-label">外部依赖（两个平面都必须可达）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box storage wide">对象存储 + 元数据引擎<small>S3 / COS / MinIO · Redis / MySQL / PostgreSQL / TiKV</small></div>
+                    </div>
+                </div>
+
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>资源类型</th><th>数量</th><th>规格 / 配置</th></tr>
+                            <tr><th>平面</th><th>运行位置</th><th>组件</th><th>关键点</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>VPC</td><td>1</td><td>CIDR <code>10.0.0.0/16</code></td></tr>
-                            <tr><td>子网</td><td>1</td><td><code>10.0.1.0/24</code>（主可用区）</td></tr>
+                            <tr><td>控制面</td><td>Kubernetes</td><td><code>cube-master</code> / <code>cube-templatecenter</code> / <code>cube-api</code> / <code>cube-ops</code> / <code>cube-proxy</code> / <code>cube-webui</code></td><td>Helm 安装；<code>cubeNode.enabled=false</code>；多副本 HA</td></tr>
+                            <tr><td>数据面</td><td>物理机 / 裸金属 / VM</td><td><code>Cubelet</code> / <code>CubeShim</code> / <code>CubeEgress</code> / <code>ops-agent</code></td><td><code>install-compute.sh</code> + systemd；不加入 K8s，不部署 <code>cube-node</code> StatefulSet</td></tr>
+                            <tr><td>依赖</td><td>外部服务</td><td>MySQL / PostgreSQL、Redis、S3 / COS / MinIO</td><td>K8s Pod 与每台计算节点都要能访问；S3 制品存储与 Cubestor 的对象存储 / 元数据引擎同样要可达</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>步骤 1 · 准备控制节点</b>：K8s ≥ v1.24、Helm ≥ v3.10；给控制节点打 <code>cube.tencent.com/cube-control=true</code>，<strong>不要</strong>给计算节点打 <code>cube.tencent.com/cube-node=true</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 2 · 安装控制面</b>：<code>helm upgrade --install</code>，values 中设 <code>cubeNode.enabled=false</code>、外部 MySQL/Redis/S3、<code>controlPlane.artifactStore.s3Backed=true</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 3 · 记录地址</b>：从 <code>kubectl get svc -n cube-system -o wide</code> 取得 <code>MASTER_ADDR</code>（:8089）与 <code>OPS_ADDR</code>（:3010），可选记录 API / Proxy / 可观测性入口</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 4 · 准备计算节点</b>：KVM 或 PVM、XFS <code>/data/cubelet</code>、非 snap Docker、时间同步；验证 <code>curl $MASTER_ADDR/notify/health</code> 与 <code>curl $OPS_ADDR/health</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 5 · 安装数据面</b>：<code>ONE_CLICK_DEPLOY_ROLE=compute</code>、<code>CUBE_SANDBOX_NODE_IP</code>、<code>ONE_CLICK_CONTROL_PLANE_CUBEMASTER_ADDR</code> / <code>..._CUBEOPS_ADDR</code>、S3 凭证，然后 <code>sudo ./install-compute.sh</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 6 · 验证</b>：<code>sudo ./smoke.sh</code>；用 <code>cubeopscli node list</code> 确认节点注册；再重复步骤 4–6 扩容</div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>方向</th><th>目标</th><th>端口 / 协议</th><th>用途</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>计算节点 → K8s</td><td><code>cube-ops</code></td><td><code>3010/tcp</code> 或 NodePort</td><td>节点注册、心跳、配额</td></tr>
+                            <tr><td>计算节点 → K8s</td><td><code>cube-master</code></td><td><code>8089/tcp</code> 或 NodePort</td><td>CubeEgress CA、模板制品、健康检查</td></tr>
+                            <tr><td>计算节点 → 对象存储</td><td>S3 / COS / MinIO</td><td><code>443/tcp</code> 或 <code>9000/tcp</code></td><td>S3 Volume 与制品</td></tr>
+                            <tr><td>K8s → 计算节点</td><td>Cubelet</td><td><code>9999/tcp</code></td><td>沙箱生命周期、模板、快照</td></tr>
+                            <tr><td>K8s → 计算节点</td><td>CubeProxy</td><td><code>20000-29999/tcp</code></td><td>沙箱映射端口</td></tr>
+                            <tr><td>K8s → 计算节点</td><td>ops-agent</td><td><code>8890/tcp</code></td><td>动态配额推送</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="warning">
+                    <strong>内置 MinIO 不能直接给外部计算节点用。</strong>内置 MinIO 使用 Headless Service（<code>clusterIP: None</code>），混合部署的外部计算节点无法直接访问。请使用外部 S3 / COS / MinIO，并保证 K8s Pod 与计算节点使用<strong>同一 endpoint、同一凭证、同一 bucket</strong>。
+                </div>
+
+                <ul>
+                    <li><strong>版本必须一致：</strong>计算节点发布包的版本要与控制面 Chart / 镜像版本一致；可从 <code>release-manifest.json</code> 与 <code>/usr/local/services/cubetoolbox/VERSION.txt</code> 核对。</li>
+                    <li><strong>网络端口不要公网暴露：</strong><code>8089</code>、<code>3010</code>、<code>9999</code>、<code>8890</code> 都属于内部控制端口。</li>
+                    <li><strong>时间同步：</strong>控制面与计算节点建议使用内网 NTP / chrony，心跳偏差保持在 15 秒以内，否则节点可能显示为 <code>down</code>。</li>
+                    <li><strong>存储前置：</strong><code>/data/cubelet</code> 必须是 XFS；Cubestor 还需要对象存储、元数据引擎与本地配额 / 缓存盘。</li>
+                    <li><strong>混合部署升级：</strong>控制面先用 Helm 升级，再隔离 / 排空并批量升级计算节点；不要在活跃节点上直接升级。</li>
+                </ul>
+
+                <div class="tip">
+                    <strong>完整命令与 values 模板：</strong>见 <a href="deploy-basic.html#hybrid">部署基础 · 混合部署</a> 与官方《混合部署（推荐）》页面。本章后续的离线顺序与升级注意事项同样适用于该形态。
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <section class="concept-section" id="tf-history">
+                <h2><span class="section-num">4</span>腾讯云 Terraform（历史参考）</h2>
+                <p class="lead">这一段只用于<strong>理解存量 Terraform 集群、做迁移对照</strong>，不用于新部署。v0.9.0 仍兼容该部署器，但官方已把它标记为弃用，计划在 v1.0.0 移除；官方文档导航也已不再提供该入口。</p>
+
+                <div class="danger">
+                    <strong>不要再用 <code>create.sh</code> 新建生产集群。</strong>需要「云上一键拉起」时，请改用 Kubernetes/Helm 或混合部署。存量集群应制定迁移计划，优先把制品存储与跨机存储切到 S3 + Cubestor，再迁移控制面与计算面。
+                </div>
+
+                <h3>4.1 它曾创建什么</h3>
+                <p>部署器位于历史发布包顶层，用一套 Terraform 在腾讯云上拉起「TKE 托管控制面 + CVM PVM 计算节点」：TKE 托管集群运行 <code>cube-master</code> / <code>cube-api</code> / <code>cube-ops</code> / <code>cube-proxy</code> / <code>cube-webui</code>，CVM 计算节点运行 <code>Cubelet</code>，后端使用云数据库 MySQL + Redis，默认内网模式。</p>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>资源类型</th><th>默认数量</th><th>规格 / 配置</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>VPC / 子网</td><td>1 + 1</td><td>VPC <code>10.0.0.0/16</code>，子网 <code>10.0.1.0/24</code>（主可用区）</td></tr>
                             <tr><td>NAT 网关 + EIP</td><td>1 + 1</td><td>带宽 200 Mbps，按流量计费</td></tr>
-                            <tr><td>路由表条目</td><td>1</td><td><code>0.0.0.0/0</code> → NAT 网关</td></tr>
                             <tr><td>安全组</td><td>4</td><td>跳板机 / 计算节点 / TKE Pod / CLB，最小权限</td></tr>
-                            <tr><td>SSH 密钥对</td><td>1</td><td>自动生成于 <code>terraform/tencentcloud/.ssh/</code></td></tr>
-                            <tr><td>跳板机 CVM</td><td>1</td><td><code>SA9.MEDIUM4</code>（2C4G），系统盘 50GB，公网带宽 200 Mbps，SSH 端口 443</td></tr>
-                            <tr><td>计算节点 CVM</td><td>2</td><td><code>SA9.MEDIUM8</code>（4C8G），系统盘 50GB + 200GB CBS 数据盘（XFS，<code>/data/cubelet</code>），<strong>无公网 IP</strong></td></tr>
-                            <tr><td>TKE 托管集群</td><td>1</td><td>托管集群 L5，Kubernetes <code>1.34.1</code>，Pod CIDR <code>10.200.0.0/16</code>，Service CIDR <code>192.168.0.0/20</code></td></tr>
-                            <tr><td>TKE worker 节点</td><td>2</td><td><code>SA9.LARGE8</code>（4C8G），由 <code>worker_config.count</code> 创建</td></tr>
+                            <tr><td>跳板机 CVM</td><td>1</td><td><code>SA9.MEDIUM4</code>（2C4G），系统盘 50GB，SSH 端口 443</td></tr>
+                            <tr><td>计算节点 CVM</td><td>2</td><td><code>SA9.MEDIUM8</code>（4C8G），系统盘 50GB + 200GB CBS 数据盘（XFS，<code>/data/cubelet</code>），无公网 IP</td></tr>
+                            <tr><td>TKE 托管集群</td><td>1</td><td>托管集群 L5，Kubernetes <code>1.34.1</code></td></tr>
+                            <tr><td>TKE worker 节点</td><td>2</td><td><code>SA9.LARGE8</code>（4C8G），运行控制面 Pod</td></tr>
                             <tr><td>云数据库 MySQL</td><td>1</td><td>8.0 InnoDB 通用型，4GB 内存 / 200GB 存储，仅内网 3306</td></tr>
-                            <tr><td>云数据库 Redis</td><td>1</td><td>7.0 标准架构（主从），1GB 内存，端口 6379，仅内网</td></tr>
-                            <tr><td>CFS 文件系统</td><td>0（默认）</td><td><code>USE_CFS=true</code> 时创建 1 个通用标准型 NFS</td></tr>
-                            <tr><td>TCR 镜像仓库</td><td>0（默认）</td><td><code>USE_TCR=true</code> 时创建基础版 + 命名空间 + VPC 接入</td></tr>
-                            <tr><td>操作系统镜像</td><td>—</td><td>OpenCloudOS Server 9（公共镜像），可用 <code>TENCENTCLOUD_IMAGE_NAME</code> 覆盖</td></tr>
+                            <tr><td>云数据库 Redis</td><td>1</td><td>7.0 标准架构（主从），1GB 内存，仅内网 6379</td></tr>
+                            <tr><td>CFS / TCR</td><td>0（默认）</td><td><code>USE_CFS=true</code> / <code>USE_TCR=true</code> 时才创建</td></tr>
+                            <tr><td>操作系统镜像</td><td>—</td><td>OpenCloudOS Server 9，可用 <code>TENCENTCLOUD_IMAGE_NAME</code> 覆盖</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="info">
-                    默认是<strong>公网镜像 + 以单副本为主的控制面 + 无 CFS 的 POC 配置</strong>（<code>TENCENTCLOUD_USE_TCR=false</code>、<code>TENCENTCLOUD_USE_CFS=false</code>、<code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK=false</code>）。承载沙箱数量有限；生产或压测必须调整计算节点与 TKE worker 的规格和数量。
+                    <strong>「单副本 POC」是什么意思：</strong>原 Terraform 默认把 <code>cube-master</code> 与 <code>cube-proxy</code> 都设为 1 副本，云 MySQL / Redis 也是单实例，且没有 S3 制品存储。它能快速拉起演示环境，但与 v0.9.0 的「多副本 HA + S3 制品 + Cubestor」生产基线<strong>不是一回事</strong>，不要照搬为生产配置。
                 </div>
-            </section>
 
-            <!-- ============================================================ -->
-            <section class="concept-section" id="tc-sg">
-                <h2><span class="section-num">3</span>安全组与网络暴露</h2>
-                <p class="lead">集群版的网络加固由<strong>腾讯云安全组</strong>完成：部署器按角色创建 4 个独立安全组，各自只放行该角色实际需要的入站端口。攻破任一角色都不会继承其他角色的入站面。计算节点与 TKE 节点<strong>无任何公网入站</strong>，计算节点不分配公网 IP。</p>
+                <h3>4.2 关键变量（历史）</h3>
+                <p>以下变量只用于维护存量集群。新部署请改用 Helm values 与混合部署的 <code>.env</code>。</p>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>变量</th><th>默认值</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>TENCENTCLOUD_SECRET_ID</code> / <code>_SECRET_KEY</code></td><td>无</td><td>必填，腾讯云 API 凭证</td></tr>
+                            <tr><td><code>TENCENTCLOUD_REGION</code></td><td><code>ap-guangzhou</code></td><td>地域</td></tr>
+                            <tr><td><code>TENCENTCLOUD_AVAILABILITY_ZONE</code></td><td><code>ap-guangzhou-6</code></td><td>主可用区</td></tr>
+                            <tr><td><code>TENCENTCLOUD_COMPUTE_INSTANCE_TYPE</code></td><td><code>SA9.MEDIUM8</code></td><td>计算节点首选机型（4C8G）</td></tr>
+                            <tr><td><code>TENCENTCLOUD_TKE_WORKER_INSTANCE_TYPE</code></td><td><code>SA9.LARGE8</code></td><td>TKE worker 机型（4C8G）</td></tr>
+                            <tr><td><code>TENCENTCLOUD_COMPUTE_NODE_COUNT</code></td><td><code>2</code></td><td>PVM 计算节点数（运行 Cubelet / sandbox）</td></tr>
+                            <tr><td><code>TENCENTCLOUD_COMPUTE_DATA_DISK_SIZE</code></td><td><code>200</code></td><td>每计算节点 CBS 数据盘（GB，XFS，挂载 <code>/data/cubelet</code>）</td></tr>
+                            <tr><td><code>TENCENTCLOUD_TKE_NODE_COUNT</code></td><td><code>2</code></td><td>TKE worker 数（运行控制面 Pod）</td></tr>
+                            <tr><td><code>TENCENTCLOUD_USE_TCR</code></td><td><code>false</code></td><td><code>true</code> 时创建 TCR 并在跳板机构建 / 推送控制面组件镜像</td></tr>
+                            <tr><td><code>TENCENTCLOUD_USE_CFS</code></td><td><code>false</code></td><td><code>true</code> 且 cubemaster 多副本时创建 CFS NFS</td></tr>
+                            <tr><td><code>TENCENTCLOUD_TKE_CLUSTER_VERSION</code></td><td><code>1.34.1</code></td><td>TKE Kubernetes 版本</td></tr>
+                            <tr><td><code>TENCENTCLOUD_CUBEMASTER_REPLICAS</code></td><td><code>1</code></td><td>历史默认单副本；多副本须配合 CFS</td></tr>
+                            <tr><td><code>TENCENTCLOUD_CUBE_PROXY_REPLICAS</code></td><td><code>1</code></td><td>历史默认单副本；支持大于 1（各副本注册到 Redis）</td></tr>
+                            <tr><td><code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK</code></td><td><code>false</code></td><td>默认内网 CLB；<code>true</code> 关联公网 CLB 并放行 <code>0.0.0.0/0</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
 
+                <h3>4.3 安全组与网络暴露（历史）</h3>
+                <p>存量集群的网络加固由腾讯云安全组完成：按角色创建 4 个独立安全组，各自只放行该角色实际需要的入站端口。计算节点与 TKE 节点<strong>无任何公网入站</strong>，计算节点不分配公网 IP。</p>
                 <div class="table-wrap">
                     <table class="table-compact">
                         <thead>
@@ -286,373 +449,143 @@
                         <tbody>
                             <tr><td rowspan="2"><code>cubesandbox-sg-jumpserver</code></td><td>TCP 443</td><td><code>0.0.0.0/0</code></td><td>跳板机 SSH（cloud-init 已将 sshd 改到 443）</td></tr>
                             <tr><td>ALL</td><td><code>10.0.0.0/16</code></td><td>VPC 内网互通</td></tr>
-                            <tr><td rowspan="2"><code>cubesandbox-sg-compute</code></td><td>ALL</td><td>TKE Pod CIDR</td><td>cube-proxy（Pod）访问计算节点（沙箱动态端口 20000-29999）</td></tr>
+                            <tr><td rowspan="2"><code>cubesandbox-sg-compute</code></td><td>ALL</td><td>TKE Pod CIDR</td><td>cube-proxy（Pod）访问计算节点沙箱动态端口 20000-29999</td></tr>
                             <tr><td>ALL</td><td><code>10.0.0.0/16</code></td><td>VPC 内网（跳板机管理、cube-master 调度）</td></tr>
                             <tr><td rowspan="2"><code>cubesandbox-sg-tke-pod</code></td><td>ALL</td><td>TKE Pod CIDR</td><td>Pod 间通信</td></tr>
                             <tr><td>ALL</td><td><code>10.0.0.0/16</code></td><td>CLB 健康检查、跳板机管理、CFS NFS 挂载</td></tr>
                             <tr><td rowspan="4"><code>cubesandbox-sg-clb</code></td><td>TCP 80</td><td><code>10.0.0.0/16</code> / <code>0.0.0.0/0</code></td><td>cube-proxy + cube-webui 的 CLB（HTTP）</td></tr>
                             <tr><td>TCP 443</td><td><code>10.0.0.0/16</code> / <code>0.0.0.0/0</code></td><td>cube-proxy 的 CLB（HTTPS）</td></tr>
                             <tr><td>TCP 3000</td><td><code>10.0.0.0/16</code> / <code>0.0.0.0/0</code></td><td>cube-api 的 CLB</td></tr>
-                            <tr><td>TCP 8089</td><td><code>10.0.0.0/16</code>（始终仅内网）</td><td>cube-master 的内网 CLB（不受公网开关影响）</td></tr>
+                            <tr><td>TCP 8089</td><td><code>10.0.0.0/16</code>（仅内网）</td><td>cube-master 的内网 CLB</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <p>四个安全组出站均默认放行全部（<code>0.0.0.0/0</code> ALL）。数据库、TKE API Server 等均<strong>不开公网</strong>，仅限 VPC 内网访问。CLB 80 / 443 / 3000 的来源取决于 <code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK</code>：<strong>默认内网模式（<code>false</code>）</strong>来源为 VPC CIDR <code>10.0.0.0/16</code>；<strong>开启公网模式（<code>true</code>）</strong>来源为 <code>0.0.0.0/0</code>。</p>
+                <p>CLB 80 / 443 / 3000 的来源取决于 <code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK</code>：默认内网模式来源为 VPC CIDR；开启公网模式后为 <code>0.0.0.0/0</code>。若存量集群仍开着公网，请至少为 WebUI 加源 IP 白名单，并为 cube-api 启用 Auth Callback；WebUI 默认不带鉴权，cube-api 默认也不校验凭证。</p>
 
-                <h3>公网服务加固建议</h3>
-                <div class="danger">
-                    <strong>仅在开启公网模式（<code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK=true</code>）时适用。</strong>默认内网模式下三个服务均不对公网暴露，可跳过本节。开启后三个公网入口的安全模型不同，必须按服务分别加固：
-                    <ul>
-                        <li><strong>WebUI（CLB 80）</strong>：控制台<strong>目前不带任何鉴权</strong>，任何能访问到它的人都能操作沙箱。强烈建议为 WebUI 的 CLB <strong>单独创建一个安全组</strong>，配置严格的源 IP 白名单（仅放行办公网 / 管理机出口 IP）。</li>
-                        <li><strong>cube-api（CLB 3000）</strong>：默认<strong>对所有请求放行、不做凭证校验</strong>。对外暴露前务必启用 <strong>Auth Callback</strong> 鉴权，把决策委托给你自己的鉴权服务。</li>
-                        <li><strong>cube-proxy（CLB 80 / 443）</strong>：沙箱流量的公网入口，设计上即面向公网。若要限制对沙箱的公开访问，需启用每沙箱独立的入站 token 等机制。</li>
-                    </ul>
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <section class="concept-section" id="tc-start">
-                <h2><span class="section-num">4</span>前置条件与快速开始</h2>
-                <p class="lead">运行 <code>create.sh</code> 的机器<strong>无需预装 Terraform</strong>。先备好腾讯云 API 凭证与几个本地工具，再开通必要的云服务即可。</p>
-
-                <h3>前置条件清单</h3>
-                <ul>
-                    <li><strong>腾讯云 API 凭证</strong>：在访问管理控制台创建密钥对，导出 <code>TENCENTCLOUD_SECRET_ID</code> / <code>TENCENTCLOUD_SECRET_KEY</code>。</li>
-                    <li><strong>本地工具</strong>：<code>ssh</code>、<code>scp</code>、<code>nc</code>，以及访问腾讯云 API 的网络。<code>terraform</code> 与 <code>jq</code> 缺失时会自动安装。</li>
-                    <li><code>mkcert</code> / <code>openssl</code> <strong>无需</strong>本地安装——cube-proxy 证书在跳板机上生成。</li>
-                    <li><strong>执行机</strong>：推荐 Linux；<code>create.sh</code> / <code>destroy.sh</code> 也支持 macOS（含 Bash 3.2）。Windows 请使用 WSL2。</li>
-                </ul>
-
-                <h3>Terraform Provider Init 加速（推荐）</h3>
-                <p>国内网络下 <code>tencentcloudstack/tencentcloud</code> Provider 可能在下载时超时（典型报错 <code>failed to retrieve authentication checksums</code>、<code>Client.Timeout exceeded</code>）。在 Linux / macOS 上创建或更新当前用户的 <code>~/.terraformrc</code>：</p>
-<pre><code>provider_installation {
-  network_mirror {
-    url = "https://mirrors.tencent.com/terraform/"
-    include = ["registry.terraform.io/tencentcloudstack/*"]
-  }
-
-  direct {
-    exclude = ["registry.terraform.io/tencentcloudstack/*"]
-  }
-}</code></pre>
-
-                <h3>部署前云服务开通与授权</h3>
-                <ul>
-                    <li><strong>账号基础</strong>：注册腾讯云并完成<strong>实名认证</strong>；子账号需授予创建 VPC / CVM / TKE / CDB / Redis / CLB 等资源的权限（如关联 <code>QcloudTKEFullAccess</code>）。</li>
-                    <li><strong>TKE 服务角色授权（必须）</strong>：首次使用 TKE 前须完成服务角色授权，确认 <code>TKE_QCSRole</code> / <code>IPAMDofTKE_QCSRole</code> 等角色已授权，否则创建集群、CLB 型 Service 会失败。</li>
-                    <li><strong>Private DNS（按需）</strong>：<code>USE_TCR=true</code> 或 E2B SDK 访问 <code>*.cube.app</code> 时需开通；未开通时 API 可能返回 <code>ResourceNotFound.ServiceNotSubscribed</code>。</li>
-                    <li><strong>CFS（按需）</strong>：仅当 <code>USE_CFS=true</code> 且 cubemaster 多副本时需要，Terraform 会在 apply 阶段自动创建文件系统。</li>
-                </ul>
-
-                <h3>快速开始</h3>
-                <p>部署器位于解压后发布包的<strong>顶层目录</strong>，解压后即可直接运行：</p>
-<pre><code>tar -xzf cube-sandbox-one-click-&lt;version&gt;.tar.gz
-cd cube-sandbox-one-click-&lt;version&gt;
-
-<span class="c"># 复制环境变量模板，填入凭证并按需编辑其余项</span>
-cp terraform/tencentcloud/env.example terraform/tencentcloud/.env
-<span class="c"># $EDITOR terraform/tencentcloud/.env</span>
-
-./terraform/tencentcloud/create.sh</code></pre>
-
-                <p><code>create.sh</code> 会自动加载同目录下的 <code>.env</code>（仅填充未在当前 shell 中显式设置的变量）。凭证也可改用 <code>export</code> 注入，后者优先级更高、会覆盖 <code>.env</code> 中的同名值：</p>
-<pre><code>export TENCENTCLOUD_SECRET_ID="your-secret-id"
-export TENCENTCLOUD_SECRET_KEY="your-secret-key"</code></pre>
-
-                <div class="info">
-                    <strong><code>create.sh</code> 会自动完成：</strong>① 探测本地发布包作为离线源（设了 <code>TENCENTCLOUD_LOCAL_BUNDLE</code> 或探测到本地包则无需公网，否则回退在线安装）；② 生成 SSH 密钥对；③ 在跳板机用内置 <code>mkcert</code> 生成 cube-proxy 的 TLS 证书（<code>cube.app</code> / <code>*.cube.app</code>）；④ 默认模式拉取公网预置镜像；⑤ TCR 模式创建 TCR 并在跳板机构建、推送六个组件镜像。
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <section class="concept-section" id="tc-vars">
-                <h2><span class="section-num">5</span>变量、计费与成本</h2>
-                <p class="lead">常用环境变量与 <code>create.sh</code> / <code>variables.tf</code> 默认值一致，列在 <code>terraform/tencentcloud/env.example</code> 中。交互式运行时会逐项引导确认大部分配置，无 TTY 的非交互运行则一律采用默认值。</p>
-
-                <div class="table-wrap">
-                    <table class="table-compact">
-                        <thead>
-                            <tr><th>变量</th><th>默认值</th><th>说明</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td><code>TENCENTCLOUD_SECRET_ID</code> / <code>_SECRET_KEY</code></td><td>无</td><td><strong>必填。</strong>腾讯云 API 凭证</td></tr>
-                            <tr><td><code>TENCENTCLOUD_REGION</code></td><td><code>ap-guangzhou</code></td><td>地域</td></tr>
-                            <tr><td><code>TENCENTCLOUD_AVAILABILITY_ZONE</code></td><td><code>ap-guangzhou-6</code></td><td>主可用区（子网 / MySQL / Redis / TKE 控制面）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_JUMPSERVER_INSTANCE_TYPE</code></td><td><code>SA9.MEDIUM4</code></td><td>跳板机机型（2C4G）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_COMPUTE_INSTANCE_TYPE</code></td><td><code>SA9.MEDIUM8</code></td><td>计算节点首选机型（4C8G）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_TKE_WORKER_INSTANCE_TYPE</code></td><td><code>SA9.LARGE8</code></td><td>TKE worker 节点机型（4C8G）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_COMPUTE_NODE_COUNT</code></td><td><code>2</code></td><td><strong>PVM 计算节点</strong>数（运行 Cubelet / sandbox）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_COMPUTE_DATA_DISK_SIZE</code></td><td><code>200</code></td><td>每计算节点 CBS 数据盘（GB，XFS，挂载 <code>/data/cubelet</code>）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_TKE_NODE_COUNT</code></td><td><code>2</code></td><td><strong>TKE worker</strong> 数（运行控制面 Pod）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_USE_TCR</code></td><td><code>false</code></td><td><code>true</code> 时创建 TCR 并在跳板机构建 / 推送镜像；<code>false</code> 用公网预置镜像</td></tr>
-                            <tr><td><code>TENCENTCLOUD_USE_CFS</code></td><td><code>false</code></td><td><code>true</code> 且 cubemaster 多副本时创建 CFS NFS</td></tr>
-                            <tr><td><code>TENCENTCLOUD_TKE_CLUSTER_VERSION</code></td><td><code>1.34.1</code></td><td>TKE Kubernetes 版本</td></tr>
-                            <tr><td><code>TENCENTCLOUD_CUBEMASTER_REPLICAS</code></td><td><code>1</code></td><td>cube-master 副本数（多副本须配合 CFS）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_CUBE_PROXY_REPLICAS</code></td><td><code>1</code></td><td>cube-proxy 副本数，支持大于 1（各副本注册到 Redis）</td></tr>
-                            <tr><td><code>TENCENTCLOUD_CUBE_LIFECYCLE_MANAGER_REPLICAS</code></td><td><code>2</code></td><td>lifecycle-manager 双副本主备；降到 <code>1</code> 时须同时把选主开关设为 <code>false</code></td></tr>
-                            <tr><td><code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK</code></td><td><code>false</code></td><td>网络暴露模式，默认内网 CLB；<code>true</code> 关联公网 CLB 并放行 <code>0.0.0.0/0</code></td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="warning">
-                    <strong>非交互 / CI 运行的密码变量是例外：</strong>非交互运行<strong>拒绝</strong>使用内置公开演示密码启动，必须显式设置 <code>TENCENTCLOUD_MYSQL_PASSWORD</code> / <code>TENCENTCLOUD_REDIS_PASSWORD</code> / <code>TENCENTCLOUD_CUBE_PASSWORD</code>——或设 <code>TENCENTCLOUD_ALLOW_INSECURE_DEFAULTS=1</code> 主动接受不安全默认值（仅限用完即弃的沙箱）。
-                </div>
-
-                <h3>计费模式</h3>
-                <p>所有云资源<strong>硬编码为按量计费</strong>，目前<strong>不能</strong>通过环境变量或 Terraform 变量切换为包年包月。</p>
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr><th>资源</th><th>计费字段</th><th>取值</th><th>含义</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>跳板机 CVM</td><td><code>instance_charge_type</code></td><td><code>POSTPAID_BY_HOUR</code></td><td>按小时按量</td></tr>
-                            <tr><td>计算节点 CVM</td><td><code>instance_charge_type</code></td><td><code>POSTPAID_BY_HOUR</code></td><td>按小时按量</td></tr>
-                            <tr><td>云数据库 MySQL</td><td><code>charge_type</code></td><td><code>POSTPAID</code></td><td>按量计费</td></tr>
-                            <tr><td>云数据库 Redis</td><td><code>charge_type</code></td><td><code>POSTPAID</code></td><td>按量计费</td></tr>
-                            <tr><td>NAT 网关 EIP</td><td><code>internet_charge_type</code></td><td><code>TRAFFIC_POSTPAID_BY_HOUR</code></td><td>按流量按量</td></tr>
-                            <tr><td>CLB（cube-proxy）</td><td>注解</td><td><code>TRAFFIC_POSTPAID_BY_HOUR</code></td><td>按流量按量（仅公网模式下生效）</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <h3>成本估算</h3>
-                <div class="tip">
-                    <strong>官方文档不内置具体价格</strong>——刊例价会随地域、规格档位、活动和时间变动。请用腾讯云官方价格计算器，按上面「默认配置创建的资源明细」中的规格自行测算：CVM（跳板机 / 计算节点 / TKE worker）、TKE 托管集群管理费、云数据库 MySQL / Redis、NAT 网关 / CLB / 弹性公网 IP、CFS / TCR。评估完成后立即 <code>destroy.sh</code> 释放即可避免空转计费；长期使用可手动改 <code>main.tf</code> 的计费字段为包年包月（<code>PREPAID</code>）。
-                </div>
-                <div class="danger">
-                    <strong>包年包月注意事项：</strong>包年包月资源<strong>不会</strong>被 <code>destroy.sh</code>（<code>terraform destroy</code>）自动退费 / 释放，需要手动到期释放或在控制台退费；切换后执行 <code>destroy.sh</code> 可能报错或留下残留资源。建议仅在确认长期使用时才切换。
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <section class="concept-section" id="tc-phases">
-                <h2><span class="section-num">6</span>部署阶段、重试与验证</h2>
-                <p class="lead">资源按固定顺序创建，<strong>任一阶段失败即停止</strong>（快速失败）。理解阶段划分，才能在部分失败时精准重试而不是全都销毁重来。</p>
-
-                <div class="flow-diagram">
-                    <div class="flow-step"><b>阶段 1 · 网络</b>：VPC / 子网 / NAT（<code>USE_TCR=true</code> 时附带 TCR）</div>
-                    <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>阶段 2 · CVM</b>：跳板机 + 计算节点</div>
-                    <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>阶段 3 · 镜像（仅 TCR 模式）</b>：跳板机构建并推送六个组件镜像</div>
-                    <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>阶段 4 · 数据库</b>：云数据库 MySQL / Redis（<code>USE_CFS=true</code> 时附带 CFS 共享存储）</div>
-                    <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>阶段 5 · 集群</b>：TKE 集群 + Kubernetes 插件</div>
-                    <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>阶段 6 · 收尾</b>：健康检查 → 计算节点安装</div>
-                </div>
-
-                <div class="info">
-                    Kubernetes provider 只在 TKE API Server 就绪后才接入。拆除时，<strong>若创建了 CFS</strong>，共享存储会先于其子网销毁（其 NFS 挂载点是该子网内的一个 ENI）。Terraform 状态保存在本地 <code>terraform/tencentcloud/</code>（<code>*.tfstate</code>，已被 gitignore，无远端后端），请妥善保留该目录与生成的 <code>.env</code>。
-                </div>
-
-                <h3>部分失败后的重试</h3>
-                <p>若某阶段中途失败（如所选地域 / 可用区机型售罄、账号配额限制或瞬时 API 错误），<strong>无需</strong>全部销毁重来：</p>
-                <ul>
-                    <li>修复原因——多数情况是<strong>调整配置</strong>：换一个 <code>TENCENTCLOUD_AVAILABILITY_ZONE</code> / <code>TENCENTCLOUD_COMPUTE_INSTANCE_TYPE</code> / <code>TENCENTCLOUD_REGION</code>、提升配额、设置密码等，然后直接<strong>重跑</strong> <code>./terraform/tencentcloud/create.sh</code>。</li>
-                    <li>重跑时 <code>create.sh</code> 会重新加载 <code>.env</code> 中的选择，将状态与云上已存在的资源<strong>对账</strong>（刷新并导入有状态资源，而非重建），并<strong>从中断处继续</strong>；已有计算节点会保留（绝不缩容）。</li>
-                    <li>可用性因地域<strong>和</strong>可用区而异——某可用区提供的机型在另一可用区可能不可用。交互式菜单按你的地域实时查询，最终选择在 apply 时校验。</li>
-                    <li>仅在确实要拆除部署时才运行 <code>destroy.sh</code>；普通重试之间无需运行它。</li>
-                </ul>
-
-                <h3>验证与拆除</h3>
-                <p>部署完成后，<code>create.sh</code> 会执行健康检查并打印访问入口。你也可以通过跳板机进入 VPC 内网排查：</p>
-<pre><code><span class="c"># create.sh 会输出形如下面的命令</span>
-ssh -i terraform/tencentcloud/.ssh/id_rsa -p 443 -o StrictHostKeyChecking=no root@&lt;jumpserver_public_ip&gt;</code></pre>
-
-<pre><code>./terraform/tencentcloud/destroy.sh</code></pre>
-
-                <div class="danger">
-                    <strong>避免意外计费：</strong>如果 <code>destroy.sh</code> 无法删除全部资源（例如 MySQL / Redis 卡在回收站 / 隔离状态，或 Terraform 已无法感知的残留），请登录腾讯云控制台手动删除剩余资源——VPC / 网络、MySQL 回收站、Redis 回收站、CFS 文件系统（若曾启用 <code>USE_CFS=true</code>）。当某个拆除步骤失败时，<code>destroy.sh</code> 也会打印这些链接。
-                </div>
-            </section>
-
-            <!-- ============================================================ -->
-            <section class="concept-section" id="tc-dns">
-                <h2><span class="section-num">7</span>E2B 与 cube.app 域名解析</h2>
-                <p class="lead">单机 one-click 安装会通过 CoreDNS + split DNS 在宿主机上解析 <code>*.cube.app</code>；<strong>Terraform 集群版默认不包含这套 DNS 配置</strong>。若要通过 E2B 官方 SDK 创建 / 访问 sandbox，需要额外配置域名解析。</p>
-
-                <p>背景：cube-proxy 为 <code>cube.app</code> / <code>*.cube.app</code> 终结 TLS（证书由 <code>create.sh</code> 在跳板机用 mkcert 生成，或通过 BYO 证书替换）；E2B SDK 访问 sandbox 时使用形如 <code>https://&lt;sandbox-id&gt;.cube.app</code> 的 URL；默认 <code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK=false</code> 时，cube-proxy CLB 是 <strong>VPC 内网 VIP</strong>，只有 VPC 内（或经跳板机 / VPN）才能访问。</p>
-
-                <p>部署完成后，在 <code>terraform/tencentcloud/</code> 目录获取 CLB 地址：</p>
+                <h3>4.4 存量集群的 E2B 域名解析</h3>
+                <p>单机 one-click 会通过 CoreDNS + split DNS 在宿主机上解析 <code>*.cube.app</code>；<strong>Terraform 集群版默认不包含这套 DNS 配置</strong>。E2B SDK 访问 sandbox 使用形如 <code>https://&lt;sandbox-id&gt;.cube.app</code> 的 URL，因此除 <code>E2B_API_URL</code> 外，还必须配好 <code>cube.app</code> / <code>*.cube.app</code> 的解析与 TLS 证书。</p>
 <pre><code>cd terraform/tencentcloud
 terraform output tke_cube_proxy_clb_ip    <span class="c"># cube-proxy</span>
 terraform output tke_cube_api_clb_ip      <span class="c"># cube-api（E2B_API_URL）</span>
 terraform output tke_cube_webui_clb_ip    <span class="c"># WebUI</span>
 terraform output tke_cubemaster_clb_ip    <span class="c"># cube-master（VPC 内网）</span>
 terraform output jumpserver_ssh_command   <span class="c"># 跳板机 SSH 命令</span></code></pre>
+                <ul>
+                    <li><strong>方案一 · Private DNS（推荐）：</strong>在 DNSPod 内网解析创建私有域 <code>cube.app</code>，添加 <code>*</code> A 记录指向 cube-proxy 内网 VIP，并关联到部署所在 VPC。</li>
+                    <li><strong>方案二 · /etc/hosts（仅测试）：</strong>手动绑定若干 sandbox 域名；泛域名无法完整覆盖所有 sandbox ID，不适合并发测试。</li>
+                    <li><strong>方案三 · 公网 CLB + 公网 DNS：</strong>设 <code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK=true</code> 重建 CLB，把 <code>cube.app</code> / <code>*.cube.app</code> 解析到公网 VIP，并换成公网 CA 证书。</li>
+                </ul>
+<pre><code><span class="c"># 在 VPC 内验证</span>
+dig +short test.cube.app
+curl -k https://test.cube.app/
 
-                <h3>三种解析方案</h3>
-                <div class="decision">
-                    <div class="decision-card">
-                        <span class="badge badge-success">方案一 · 推荐</span>
-                        <h4>Private DNS</h4>
-                        <p>客户端在 VPC 内、或经跳板机 / VPN 接入 VPC。创建私有域 <code>cube.app</code>，加 <code>*</code> A 记录指向 cube-proxy 内网 VIP，并关联到部署所在 VPC。</p>
-                    </div>
-                    <div class="decision-card">
-                        <span class="badge badge-warning">方案二 · 仅测试</span>
-                        <h4>/etc/hosts</h4>
-                        <p>在运行 E2B SDK 的机器上手动绑定若干 sandbox 域名。泛域名无法完整覆盖所有 sandbox ID，<strong>不适合多 sandbox 并发测试</strong>。</p>
-                    </div>
-                    <div class="decision-card">
-                        <span class="badge badge-danger">方案三 · 公网</span>
-                        <h4>公网 CLB + 公网 DNS</h4>
-                        <p>设 <code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK=true</code> 重建 CLB，把 <code>cube.app</code> / <code>*.cube.app</code> 解析到公网 VIP，并换成公网 CA 证书。</p>
-                    </div>
-                </div>
-
-                <p><strong>方案一（Private DNS）步骤：</strong>① 登录 DNSPod 内网解析，创建私有域 <code>cube.app</code>；② 添加 A 记录，主机记录 <code>*</code>，记录值填 <code>terraform output tke_cube_proxy_clb_ip</code> 的内网 VIP（可选再给 <code>@</code> 加同一 VIP）；③ 将该私有域关联到部署所在 VPC；④ 在 VPC 内的跳板机或计算节点上验证：</p>
-<pre><code>dig +short test.cube.app
-curl -k https://test.cube.app/   <span class="c"># 自签名证书需 -k 或信任 mkcert CA</span></code></pre>
-
-                <div class="table-wrap">
-                    <table class="comparison-table">
-                        <thead>
-                            <tr><th>能力</th><th>单机 one-click</th><th>Terraform 集群版</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td><code>*.cube.app</code> 解析</td><td>自动（CoreDNS + split DNS）</td><td>需手动配置 Private DNS / hosts / 公网 DNS</td></tr>
-                            <tr><td>TLS 证书</td><td>宿主机 mkcert</td><td>跳板机 mkcert → K8s Secret 挂载</td></tr>
-                            <tr><td>cube-api 地址</td><td><code>http://&lt;host&gt;:3000</code></td><td>cube-api CLB 内网 / 公网 VIP</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <h3>E2B SDK 环境变量</h3>
-<pre><code>export E2B_API_URL=http://&lt;cube-api-clb-vip&gt;:3000
+<span class="c"># E2B SDK 环境变量</span>
+export E2B_API_URL=http://&lt;cube-api-clb-vip&gt;:3000
 export E2B_API_KEY=e2b_000000</code></pre>
-                <div class="warning">
-                    E2B SDK 访问 sandbox 本身走 <code>*.cube.app</code> → cube-proxy，因此 <strong>cube.app 域名解析与 TLS 证书是必须项</strong>，仅配置 <code>E2B_API_URL</code> 不够。
+                <p>cube-proxy 的 nginx 配置硬编码了证书路径 <code>certs/cube.app+3.pem</code> 与 <code>certs/cube.app+3-key.pem</code>。自带证书时，把 PEM 与私钥放入 <code>terraform/tencentcloud/cubeproxy-certs/</code>（文件名必须是这两个），覆盖 <code>cube.app</code> 与 <code>*.cube.app</code> 两个 SAN，再重跑 <code>create.sh</code> 刷新 Secret。</p>
+
+                <h3>4.5 部署阶段、重试与拆除（历史）</h3>
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>阶段 1 · 网络</b>：VPC / 子网 / NAT（<code>USE_TCR=true</code> 时附带 TCR）</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>阶段 2 · CVM</b>：跳板机 + 计算节点</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>阶段 3 · 镜像（仅 TCR 模式）</b>：跳板机构建并推送控制面组件镜像</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>阶段 4 · 数据库</b>：云数据库 MySQL / Redis（<code>USE_CFS=true</code> 时附带 CFS）</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>阶段 5 · 集群</b>：TKE 集群 + Kubernetes 插件</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>阶段 6 · 收尾</b>：健康检查 → 计算节点安装</div>
                 </div>
-                <div class="tip">
-                    <strong>自带 TLS 证书：</strong>cube-proxy 的 nginx 配置硬编码了证书路径 <code>…/certs/cube.app+3.pem</code> 与 <code>…/certs/cube.app+3-key.pem</code>。运行 <code>create.sh</code> 前把 PEM 证书 + 私钥放入 <code>terraform/tencentcloud/cubeproxy-certs/</code>，文件名必须是这两个，并覆盖 <code>cube.app</code> 与 <code>*.cube.app</code> 两个 SAN。轮换时替换文件并重跑 <code>create.sh</code> 即可刷新 Secret 并重启 cube-proxy。
+                <p>资源按固定顺序创建，任一阶段失败即停止。部分失败时<strong>无需全部销毁</strong>：修正地域 / 可用区 / 机型 / 配额 / 密码后直接重跑 <code>./terraform/tencentcloud/create.sh</code>，它会重新加载 <code>.env</code>，与云上已有资源对账，并从中断处继续；已有计算节点会保留。仅在确实要拆除时才运行 <code>./terraform/tencentcloud/destroy.sh</code>。</p>
+                <div class="warning">
+                    所有资源硬编码为<strong>按量计费</strong>。包年包月资源不会被 <code>destroy.sh</code> 自动退费 / 释放；切换计费类型前请确认长期使用。若 MySQL / Redis 卡在回收站或 Terraform 已无法感知残留资源，需登录控制台手动删除 VPC、数据库回收站与 CFS。
                 </div>
             </section>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="offline-flow">
-                <h2><span class="section-num">8</span>离线部署：五步流程</h2>
-                <p class="lead">目标机器<strong>没有公网</strong>（内网机房、隔离网段、受限环境），但接入内网并配有内网软件源。<strong>离线部署完全可行</strong>：一键安装脚本原生支持离线——预载容器镜像直接生效，部署包自带全部版本锁定产物，真正需要公网的只有三件事：下载安装包、安装缺失软件包、拉取容器镜像。</p>
+                <h2><span class="section-num">5</span>离线部署：五步流程</h2>
+                <p class="lead">目标机器<strong>没有公网</strong>（内网机房、隔离网段、受限环境），但能接入内网并配有内网软件源。<strong>离线部署完全可行</strong>：一键安装脚本原生支持离线——预载容器镜像直接生效，部署包自带全部版本锁定产物。真正需要公网的只有三件事：下载安装包、安装缺失软件包、拉取容器镜像。</p>
 
                 <div class="flow-diagram">
                     <div class="flow-step"><b>步骤 1 · 下载安装产物</b>：在有公网的机器下载一键部署包（必要时加 PVM 宿主内核包），拷贝到目标节点</div>
                     <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>步骤 2 · 系统软件包</b>：有内网源可跳过；无源则提前装好 Docker、Compose 等</div>
+                    <div class="flow-step"><b>步骤 2 · 系统软件包</b>：有内网源可跳过；无源则提前装好 Docker、Compose 与依赖包</div>
                     <div class="flow-arrow">↓</div>
                     <div class="flow-step"><b>步骤 3 · 预载容器镜像（核心）</b>：<code>docker pull</code> → <code>docker save</code> → 目标节点 <code>docker load</code>，或推内网仓库</div>
                     <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>步骤 4 · 安装</b>：解压部署包，<code>./install.sh</code>，与正常部署相同</div>
+                    <div class="flow-step"><b>步骤 4 · 安装</b>：解压部署包，控制面 <code>./install.sh</code>，计算节点 <code>./install-compute.sh</code></div>
                     <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>步骤 5（可选）· 模板源镜像入内网仓库</b>：安装完成后把模板源镜像推入内网仓库，创建模板时直接引用</div>
+                    <div class="flow-step"><b>步骤 5（可选）· 模板源镜像入内网仓库</b>：安装后把模板源镜像推入内网仓库，创建模板时直接引用</div>
                 </div>
 
                 <div class="info">
-                    <strong>适用范围：</strong>覆盖<strong>一键部署</strong>（单机、裸金属、多机集群）。两种部署方式不适用——<strong>腾讯云 Terraform 部署器</strong>（需访问腾讯云 API 创建云资源）与 <strong>Kubernetes（Helm）部署</strong>（集群必须能访问存放组件镜像的仓库；若已有内网仓库如 Harbor，按 Kubernetes 部署指南把 chart 指向该仓库即可）。
+                    <strong>适用范围：</strong>覆盖<strong>一键部署</strong>（单机、裸金属、多机）与<strong>混合部署</strong>。Kubernetes/Helm 也可离线：把控制面镜像与 Chart 导入内网仓库后再 <code>helm install</code>。Terraform 部署器需要访问腾讯云 API，且已弃用，不适用于新离线部署。
                 </div>
 
                 <h3>开始之前：确认宿主机条件</h3>
                 <ul>
-                    <li>x86_64 或 aarch64 Linux，glibc ≥ 2.31，root 权限</li>
+                    <li>x86_64 或 aarch64 Linux，内核 <code>uname -r</code> ≥ 5.4，glibc ≥ 2.31，root 权限</li>
                     <li>内存至少 8 GB（安装器硬性检查，不足会直接终止安装）</li>
                     <li><code>/data/cubelet</code> 使用 XFS，至少 50 GB</li>
                     <li>KVM 可用：裸金属原生支持；x86_64 云服务器可先安装 PVM 内核（见步骤 1，<strong>不支持 aarch64</strong>——ARM 机器必须本身已有 KVM）</li>
+                    <li>多机 / 混合部署：控制面与计算节点时间同步，心跳偏差不超过 15 秒；内网端口互通</li>
+                    <li>Docker Engine + Compose 可用；<span class="cross">不支持 snap Docker</span></li>
                 </ul>
 
                 <h3>步骤 1：下载安装产物</h3>
                 <p>在有公网的机器上下载下列产物，拷贝到目标节点（内网若已有制品中转站或 Release 镜像，直接走内网获取）：</p>
                 <ul>
-                    <li><strong>一键部署包</strong>：<code>cube-sandbox-one-click-&lt;version&gt;-&lt;arch&gt;.tar.gz</code>，<code>&lt;arch&gt;</code> 与目标节点架构一致（<code>amd64</code> / <code>arm64</code>）。</li>
-                    <li><strong>PVM 宿主内核包</strong>（rpm/deb）：仅当目标是无 <code>/dev/kvm</code> 的云服务器时需要，从最新的 <code>kernel-release-*</code> release 下载，安装并重启后再继续。</li>
+                    <li><strong>一键部署包</strong>：<code>cube-sandbox-one-click-v0.9.0-&lt;arch&gt;.tar.gz</code>，<code>&lt;arch&gt;</code> 与目标节点架构一致（<code>amd64</code> / <code>arm64</code>）；实际下载以 Releases 最新 tag 为准。</li>
+                    <li><strong>PVM 宿主内核包</strong>（rpm/deb）：仅当目标是无 <code>/dev/kvm</code> 的 x86_64 云服务器时需要，从最新的 <code>kernel-release-*</code> release 下载，安装并重启后再继续。</li>
+                    <li><strong>控制面 Helm Chart 与镜像</strong>：仅混合 / K8s 离线安装需要；Chart 版本必须与计算节点发布包版本一致。</li>
                 </ul>
 
                 <h3>步骤 2：提前安装系统软件包（无内网源时）</h3>
                 <p><strong>已配置内网软件源？直接跳到步骤 3。</strong>没有内网源的机器才需要本步。跳过前先确认内网源里收录了 Docker 和 Compose——不少内网源不带它们。</p>
                 <ul>
-                    <li><strong>Docker Engine 和 Compose</strong>：只要 <code>docker</code> 和 <code>docker compose version</code>（或 <code>docker-compose</code>）都能运行，<code>install.sh</code> 就跳过联网安装。<span class="cross">不支持 snap Docker</span>（读不到 <code>/usr/local/services</code>），请用软件包方式安装 docker-ce / docker.io。</li>
-                    <li><strong>基础命令</strong>：<code>tar</code>、<code>ss</code>、<code>ip</code>（iproute2）、<code>bash</code>、<code>curl</code>、<code>grep</code>、<code>sed</code>、<code>pgrep</code>（procps）、<code>awk</code>、<code>date</code>、<code>openssl</code></li>
+                    <li><strong>Docker Engine 和 Compose</strong>：只要 <code>docker</code> 和 <code>docker compose version</code>（或 <code>docker-compose</code>）都能运行，<code>install.sh</code> 就跳过联网安装。请用软件包方式安装 docker-ce / docker.io，不要用 snap。</li>
+                    <li><strong>基础命令</strong>：<code>tar</code>、<code>ss</code>、<code>ip</code>（iproute2）、<code>bash</code>、<code>curl</code>、<code>grep</code>、<code>sed</code>、<code>pgrep</code>（procps）、<code>awk</code>、<code>date</code>、<code>openssl</code>、<code>python3</code></li>
                     <li><strong><code>e2fsprogs</code> + <code>util-linux</code></strong>：默认存储后端 <code>cubecow</code> 依赖 <code>mkfs.ext4</code>、<code>mount</code>、<code>umount</code>、<code>losetup</code></li>
-                    <li><strong>按需安装</strong>：<code>dnsmasq</code>（宿主机无 <code>systemd-resolved</code> / <code>resolvectl</code> 时必装）、<code>s3fs</code> + <code>jq</code>（S3 卷挂载，务必提前装好）、<code>python3</code> / <code>nvme-cli</code> / <code>libaio</code> / <code>libnuma</code> / <code>libuuid</code>（仅启用 CubeS3lvol 时）、<code>logrotate</code>（最小化系统镜像若未自带请补装）</li>
+                    <li><strong>S3 Volume</strong>：<code>s3fs</code> + <code>jq</code>，务必提前装好</li>
+                    <li><strong>Cubestor / JuiceFS</strong>：共享层基于 JuiceFS，需要 FUSE；<code>nvme</code> 前端需要 <code>nvme-cli</code> 与内核 <code>nvme-tcp</code>，<code>nbd</code> 前端需要 <code>nbd</code> 模块，<code>ublk</code> 前端需要内核 ≥6.6 与 <code>ublk_drv</code>、io_uring</li>
+                    <li><strong>其他</strong>：<code>dnsmasq</code>（宿主机无 <code>systemd-resolved</code> / <code>resolvectl</code> 时必装）、<code>logrotate</code>（最小化系统镜像若未自带请补装）</li>
                 </ul>
+                <div class="warning">
+                    <strong>旧的 CubeS3lvol 后端已弃用。</strong>新部署不要再选择 <code>--backend s3</code>；跨机存储改用 <strong>Cubestor</strong>（<code>nvme</code> / <code>nbd</code> / <code>ublk</code> 前端，<code>nvme</code> 需要 <code>nvme-cli</code>；共享层基于 JuiceFS）或独立 <strong>JuiceFS</strong>。
+                </div>
                 <p>验证 Docker 就绪：</p>
 <pre><code>docker version &amp;&amp; docker compose version   <span class="c"># 或：docker-compose --version</span></code></pre>
-            </section>
 
-            <!-- ============================================================ -->
-            <section class="concept-section" id="offline-images">
-                <h2><span class="section-num">9</span>离线部署：镜像清单与运维</h2>
-                <p class="lead">容器镜像是离线部署的<strong>核心</strong>。两种搬运方式任选其一：<strong>逐台搬运</strong>（有公网、同架构机器 <code>docker pull</code> → <code>docker save</code> → 目标节点 <code>docker load</code>），或<strong>走内网镜像仓库</strong>（多节点推荐，推到 Harbor 后用覆盖变量指向它）。</p>
+                <h3>步骤 3：准备容器镜像</h3>
+                <p>两种搬运方式任选：<strong>逐台搬运</strong>（同架构机器 <code>docker pull</code> → <code>docker save</code> → 目标节点 <code>docker load</code>），或<strong>走内网镜像仓库</strong>（多节点推荐，推到 Harbor 后用覆盖变量指向它）。完整清单见第 6 节。</p>
 
-<pre><code><span class="c"># 有公网的机器：拉取清单中的每个镜像</span>
-docker pull &lt;镜像引用&gt;
-
-<span class="c"># 按节点角色分别打包（传输量更小）</span>
-docker save -o cube-images-control.tar &lt;镜像1&gt; &lt;镜像2&gt; ...
-
-<span class="c"># 目标节点</span>
-docker load -i cube-images-control.tar</code></pre>
-
-                <h3>每个节点需要哪些镜像</h3>
-                <p><strong>控制节点</strong>（默认 <code>install.sh</code> 的 all-in-one 单机部署，或集群中的每个控制节点）：</p>
-                <div class="table-wrap">
-                    <table class="table-compact">
-                        <thead>
-                            <tr><th>镜像</th><th>默认引用</th><th>覆盖变量</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>MySQL</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/mysql:8.0</code></td><td><code>CUBE_SANDBOX_MYSQL_IMAGE</code></td></tr>
-                            <tr><td>Redis</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/redis:7-alpine</code></td><td><code>CUBE_SANDBOX_REDIS_IMAGE</code></td></tr>
-                            <tr><td>MinIO（S3 后端，默认开启）</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/minio:&lt;release&gt;</code></td><td><code>CUBE_SANDBOX_MINIO_IMAGE</code></td></tr>
-                            <tr><td>CoreDNS</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/coredns/coredns:1.14.2</code></td><td><code>CUBE_PROXY_COREDNS_IMAGE</code></td></tr>
-                            <tr><td>WebUI（nginx）</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/openresty:1.21.4.1-6-alpine-fat</code></td><td><code>WEB_UI_IMAGE</code></td></tr>
-                            <tr><td>cube-proxy</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-proxy:&lt;tag&gt;</code></td><td><code>CUBE_SANDBOX_CUBE_PROXY_IMAGE</code></td></tr>
-                            <tr><td>cube-lifecycle-manager</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-lifecycle-manager:&lt;tag&gt;</code></td><td><code>CUBE_SANDBOX_CUBE_LCM_IMAGE</code></td></tr>
-                            <tr><td>cube-egress</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-egress:&lt;tag&gt;</code></td><td><code>CUBE_SANDBOX_CUBE_EGRESS_IMAGE</code></td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <p><strong>计算节点</strong>（<code>install-compute.sh</code>）：</p>
-                <div class="table-wrap">
-                    <table class="table-compact">
-                        <thead>
-                            <tr><th>镜像</th><th>默认引用</th><th>说明</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>cube-egress</td><td>同上</td><td>必需——出口 MITM 代理跑在每个节点上</td></tr>
-                            <tr><td>JuiceFS mount</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/juicefs:ce-v1.4.1</code></td><td>仅当 <code>ONE_CLICK_ENABLE_JFS=1</code>；<code>MIRROR=cn</code> 时走 <code>-cn</code> 域名</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <p>cube-proxy / cube-lifecycle-manager / cube-egress / MinIO 四个镜像的 <code>&lt;tag&gt;</code> / <code>&lt;release&gt;</code> 占位符，在解压后的部署包根目录查询：</p>
-<pre><code>grep -rhE '_IMAGE.*_DEFAULT="' scripts/</code></pre>
-
-                <div class="warning">
-                    <strong>镜像引用必须完全一致：</strong>拉了 <code>-cn</code> 引用，就在 <code>.env</code> 里设 <code>MIRROR=cn</code>；拉了 <code>-int</code> 引用则不设。使用内网仓库或自定义镜像名时，通过上表的覆盖变量在 <code>.env</code> 中指定。验证：<code>docker images</code> 里清单中的每个引用都必须出现，名字和 tag 完全一致。
-                </div>
-
-                <h3>步骤 4：安装（与正常部署相同）</h3>
-                <p>所有命令<strong>必须以 root 身份执行</strong>，先切换到 root，解压部署包后安装：</p>
+                <h3>步骤 4：安装</h3>
+                <p>所有命令<strong>必须以 root 身份执行</strong>。all-in-one / 控制节点：</p>
 <pre><code>sudo su root
 
-tar -xzf cube-sandbox-one-click-&lt;version&gt;-&lt;arch&gt;.tar.gz
-cd cube-sandbox-one-click-&lt;version&gt;-&lt;arch&gt;
+tar -xzf cube-sandbox-one-click-v0.9.0-&lt;arch&gt;.tar.gz
+cd cube-sandbox-one-click-v0.9.0-&lt;arch&gt;
 cp env.example .env
 <span class="c"># 按需编辑 .env（节点 IP、外部 MySQL/Redis、MIRROR、镜像覆盖变量……）</span>
 ./install.sh</code></pre>
+                <p>混合部署的计算节点使用同一发布包，但角色与地址不同：</p>
+<pre><code>tar -xzf cube-sandbox-one-click-v0.9.0-&lt;arch&gt;.tar.gz
+cd cube-sandbox-one-click-v0.9.0-&lt;arch&gt;
+cp env.example .env
+<span class="c"># ONE_CLICK_DEPLOY_ROLE=compute</span>
+<span class="c"># CUBE_SANDBOX_NODE_IP=10.0.0.11</span>
+<span class="c"># ONE_CLICK_CONTROL_PLANE_CUBEMASTER_ADDR=&lt;MASTER_ADDR&gt;</span>
+<span class="c"># ONE_CLICK_CONTROL_PLANE_CUBEOPS_ADDR=&lt;OPS_ADDR&gt;</span>
+sudo ./install-compute.sh</code></pre>
                 <p>安装完成后按正常流程验收：</p>
 <pre><code>./smoke.sh</code></pre>
                 <p>控制台地址是 <code>http://&lt;目标主机&gt;:12088</code>，E2B 兼容 API 在 <code>3000</code> 端口。</p>
 
-                <div class="tip">
-                    <strong>离线安装的日志长什么样？</strong>registry 不可达时，三个组件镜像各打一行 <code>WARN: pull failed but local image exists; using cached copy</code> 后改用预载镜像，其余服务静默使用预载镜像——<strong>都是预期行为，不是错误</strong>。只有出现 <code>pull failed … and no local copy is cached</code> 才说明某个镜像没 load，回步骤 3 检查。
-                </div>
-
                 <h3>步骤 5（安装后，可选）：把模板源镜像推入内网仓库</h3>
-                <p>想在离线环境创建模板，就把模板源镜像推送到<strong>内网镜像仓库</strong>，创建模板时直接引用内网仓库地址。原理：CubeMaster 构建模板时从 registry 拉取源镜像——内网仓库可达即可，不需要公网；多机集群无需额外处理，CubeMaster 通过内网分发构建产物，计算节点不拉源镜像。</p>
+                <p>想在离线环境创建模板，就把模板源镜像推送到<strong>内网镜像仓库</strong>，创建模板时直接引用内网仓库地址。CubeMaster 构建模板时从 registry 拉取源镜像——内网仓库可达即可，不需要公网；计算节点不拉源镜像。</p>
 <pre><code><span class="c"># 有公网的机器</span>
 docker pull cube-sandbox-int.tencentcloudcr.com/cube-sandbox/sandbox-code:latest
 docker save -o sandbox-code.tar cube-sandbox-int.tencentcloudcr.com/cube-sandbox/sandbox-code:latest
@@ -672,15 +605,111 @@ docker push &lt;内网仓库&gt;/cube/sandbox-code:latest</code></pre>
                     <li>内网仓库需要认证时，加 <code>--registry-username</code> / <code>--registry-password</code>。</li>
                     <li>内网仓库走 HTTP（无 TLS）时，引用必须带 <code>http://</code> 前缀，例如 <code>http://harbor.internal:5000/ns/app:tag</code>。</li>
                 </ul>
+            </section>
 
-                <h3>升级、模板构建与卸载</h3>
+            <!-- ============================================================ -->
+            <section class="concept-section" id="offline-images">
+                <h2><span class="section-num">6</span>离线部署：混合顺序与镜像清单</h2>
+                <p class="lead">容器镜像是离线部署的<strong>核心</strong>。v0.9.0 的清单新增 <code>cubestord</code> 与 JuiceFS，可选 <code>cube-envd</code>；独立生命周期管理组件已移除，清单中不再有它。</p>
+
+<pre><code><span class="c"># 有公网的机器：拉取清单中的每个镜像</span>
+docker pull &lt;镜像引用&gt;
+
+<span class="c"># 按节点角色分别打包（传输量更小）</span>
+docker save -o cube-images-control.tar &lt;镜像1&gt; &lt;镜像2&gt; ...
+docker save -o cube-images-compute.tar &lt;cube-egress&gt; &lt;juicefs&gt; &lt;cubestord&gt;
+
+<span class="c"># 目标节点</span>
+docker load -i cube-images-control.tar
+docker load -i cube-images-compute.tar</code></pre>
+
+                <h3>6.1 控制节点需要哪些镜像</h3>
+                <p><strong>控制节点</strong>（all-in-one 单机部署，或集群中的每个控制节点）：</p>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>镜像</th><th>默认引用</th><th>覆盖变量</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>MySQL</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/mysql:8.0</code></td><td><code>CUBE_SANDBOX_MYSQL_IMAGE</code></td></tr>
+                            <tr><td>Redis</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/redis:7-alpine</code></td><td><code>CUBE_SANDBOX_REDIS_IMAGE</code></td></tr>
+                            <tr><td>MinIO（S3 后端，默认开启）</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/minio:&lt;release&gt;</code></td><td><code>CUBE_SANDBOX_MINIO_IMAGE</code></td></tr>
+                            <tr><td>CoreDNS</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/coredns/coredns:1.14.2</code></td><td><code>CUBE_PROXY_COREDNS_IMAGE</code></td></tr>
+                            <tr><td>WebUI（nginx）</td><td><code>cube-sandbox-image.tencentcloudcr.com/opensource/openresty:1.21.4.1-6-alpine-fat</code></td><td><code>WEB_UI_IMAGE</code></td></tr>
+                            <tr><td>cube-proxy</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-proxy:&lt;tag&gt;</code></td><td><code>CUBE_SANDBOX_CUBE_PROXY_IMAGE</code></td></tr>
+                            <tr><td>cube-egress</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-egress:&lt;tag&gt;</code></td><td><code>CUBE_SANDBOX_CUBE_EGRESS_IMAGE</code></td></tr>
+                            <tr><td>JuiceFS mount</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/juicefs:ce-v1.4.2</code></td><td><code>CUBE_JFS_IMAGE</code> / <code>CUBE_CUBESTOR_JFS_IMAGE</code></td></tr>
+                            <tr><td>cubestord（Cubestor 默认开启）</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cubestord:&lt;tag&gt;</code></td><td><code>CUBE_CUBESTOR_CUBESTORD_IMAGE</code></td></tr>
+                            <tr><td>cube-envd（可选，若启用）</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-envd:&lt;tag&gt;</code></td><td>以部署包 <code>scripts/</code> 默认引用为准</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p><strong>计算节点</strong>（<code>install-compute.sh</code>）：</p>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>镜像</th><th>默认引用</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>cube-egress</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cube-egress:&lt;tag&gt;</code></td><td>必需——出口 MITM 代理跑在每个节点上</td></tr>
+                            <tr><td>JuiceFS mount</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/juicefs:ce-v1.4.2</code></td><td>Cubestor 共享层 / 独立 JuiceFS 使用；<code>MIRROR=cn</code> 时走 <code>-cn</code> 域名</td></tr>
+                            <tr><td>cubestord</td><td><code>cube-sandbox-int.tencentcloudcr.com/cube-sandbox/cubestord:&lt;tag&gt;</code></td><td>Cubestor 默认开启时需要</td></tr>
+                            <tr><td>cube-envd（可选）</td><td>同上</td><td>仅在启用 cube-envd 时准备</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p>cube-proxy / cube-egress / MinIO / cubestord / cube-envd 等镜像的 <code>&lt;tag&gt;</code> / <code>&lt;release&gt;</code> 占位符，在解压后的部署包根目录查询：</p>
+<pre><code>grep -rhE '_IMAGE.*_DEFAULT="' scripts/</code></pre>
+
+                <div class="warning">
+                    <strong>镜像引用必须完全一致：</strong>拉了 <code>-cn</code> 引用，就在 <code>.env</code> 里设 <code>MIRROR=cn</code>；拉了 <code>-int</code> 引用则不设。使用内网仓库或自定义镜像名时，通过上表的覆盖变量在 <code>.env</code> 中指定。验证：<code>docker images</code> 里清单中的每个引用都必须出现，名字和 tag 完全一致。
+                </div>
+
+                <h3>6.2 混合部署的离线安装顺序</h3>
+                <p>混合部署的离线安装<strong>先控制面、后数据面</strong>：先把控制面镜像与 Chart 导入 K8s 可访问的内网仓库并完成 Helm 安装，再在每台计算节点用离线包做 systemd 安装。计算节点发布包版本必须与控制面 Chart 一致；S3 制品存储与 Cubestor 的对象存储 / 元数据引擎都要可达。</p>
+
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>① 离线导入控制面</b>：在有公网机器拉取控制面镜像与 Chart → <code>docker save</code> / <code>helm package</code> → 导入内网仓库 / 内网 Chart 仓库</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>② 安装控制面</b>：<code>helm upgrade --install cube &lt;chart&gt; -n cube-system -f hybrid-values.yaml</code>；设 <code>cubeNode.enabled=false</code>、<code>global.imageRegistry</code>、外部 S3、<code>artifactStore.s3Backed=true</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>③ 记录并验证依赖</b>：记录 <code>MASTER_ADDR</code> / <code>OPS_ADDR</code>；确认 S3 制品存储从 K8s Pod 可达，Cubestor 的对象存储与元数据引擎可达</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>④ 计算节点 systemd 安装</b>：每台节点使用<strong>与控制面同版本</strong>的离线包，配置 <code>ONE_CLICK_DEPLOY_ROLE=compute</code>、节点 IP、<code>MASTER_ADDR</code> / <code>OPS_ADDR</code>、S3 凭证，执行 <code>sudo ./install-compute.sh</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>⑤ 验证与扩容</b>：<code>sudo ./smoke.sh</code>、<code>cubeopscli node list</code>；重复 ④–⑤ 扩容，确认所有节点都能访问同一 S3 与 Cubestor 元数据</div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>检查项</th><th>要求</th><th>不一致 / 不可达的后果</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>计算节点发布包版本</td><td>与控制面 Chart / 镜像版本一致</td><td>节点注册失败、功能不匹配、升级回滚困难</td></tr>
+                            <tr><td>S3 制品存储</td><td>K8s Pod 与每台计算节点都能访问同一 endpoint / bucket / 凭证</td><td>模板与快照的 Publish / 拉取失败</td></tr>
+                            <tr><td>Cubestor 对象存储</td><td>所有节点可达</td><td><code>remote_status</code> 长时间 <code>inprogress</code>，跨机恢复失败</td></tr>
+                            <tr><td>Cubestor 元数据引擎</td><td>所有节点连同一元数据引擎</td><td>共享层挂载失败或节点间数据不一致</td></tr>
+                            <tr><td>CPU 架构</td><td><code>amd64</code> / <code>arm64</code> 与目标一致</td><td>镜像无法运行</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="tip">
+                    <strong>离线安装的日志长什么样？</strong>registry 不可达时，组件镜像会打一行 <code>WARN: pull failed but local image exists; using cached copy</code> 后改用预载镜像，其余服务静默使用预载镜像——<strong>都是预期行为，不是错误</strong>。只有出现 <code>pull failed … and no local copy is cached</code> 才说明某个镜像没 load，回步骤 3 检查。
+                </div>
+
+                <h3>6.3 升级、模板构建与卸载</h3>
                 <ul>
-                    <li><strong>升级 = 新部署包 + 新镜像</strong>（tag 会随版本变化）：重新执行步骤 1 和步骤 3，然后 <code>./install.sh --mode=upgrade</code>。</li>
+                    <li><strong>升级 = 新部署包 + 新镜像</strong>（tag 会随版本变化）：重新执行步骤 1 与步骤 3，然后 <code>./install.sh --mode=upgrade</code>；计算节点使用 <code>./install-compute.sh --mode=upgrade --yes</code>。</li>
+                    <li><strong>混合部署顺序：</strong>先 Helm 升级控制面，再隔离 / 排空并批量升级计算节点；控制面回滚用 <code>helm rollback</code>。</li>
                     <li><strong>离线构建自定义模板镜像</strong>：Dockerfile 构建通常要访问 <code>apt</code> / <code>pip</code>，把软件源指向内网镜像，或提前在有公网环境构建好完整镜像再按步骤 5 推入内网仓库。</li>
                     <li><strong>卸载</strong>流程不变：<code>/usr/local/services/cubetoolbox/scripts/one-click/uninstall.sh</code>。</li>
                 </ul>
 
-                <h3>排障速查</h3>
+                <h3>6.4 排障速查</h3>
                 <div class="table-wrap">
                     <table class="table-compact">
                         <thead>
@@ -691,6 +720,8 @@ docker push &lt;内网仓库&gt;/cube/sandbox-code:latest</code></pre>
                             <tr><td>找不到 <code>docker</code>，安装器执行 <code>apt-get/yum install docker</code> 并失败</td><td>内网软件源中没有 Docker 软件包，且未提前安装</td><td>把 Docker 加入内网源，或提前装好 Docker Engine + Compose</td></tr>
                             <tr><td>安装器因 snap Docker 中止</td><td><code>snap install docker</code> 的沙箱读不到 <code>/usr/local/services</code></td><td><code>sudo snap remove docker</code>，用软件包方式安装 docker-ce</td></tr>
                             <tr><td>安装器安装 <code>dnsmasq</code> 时中止</td><td>宿主机没有 <code>systemd-resolved</code>，内网源中也没有 <code>dnsmasq</code></td><td>将 <code>dnsmasq</code> 加入内网源或提前装好；或换用带 <code>systemd-resolved</code> 的操作系统</td></tr>
+                            <tr><td>混合部署节点无法注册</td><td>计算节点包版本与控制面 Chart 不一致，或 <code>MASTER_ADDR</code> / <code>OPS_ADDR</code> 不可达</td><td>核对 <code>release-manifest.json</code> 与 <code>VERSION.txt</code>；检查 8089 / 3010 端口与时间同步</td></tr>
+                            <tr><td>Cubestor 共享层挂载失败</td><td>对象存储 / 元数据引擎不可达，或启用了 JuiceFS writeback</td><td>检查 endpoint、凭证、元数据 URL；关闭 <code>--writeback</code>，必要时运行 <code>check.sh dep</code></td></tr>
                             <tr><td>模板构建卡在 <code>phase: PULLING</code></td><td><code>--image</code> 引用不在内网仓库中，或 CubeMaster 访问不了该仓库</td><td>确认镜像已推入内网仓库、引用正确；HTTP 仓库检查 <code>http://</code> 前缀，需要认证时加 <code>--registry-username</code> / <code>--registry-password</code></td></tr>
                         </tbody>
                     </table>
@@ -698,12 +729,90 @@ docker push &lt;内网仓库&gt;/cube/sandbox-code:latest</code></pre>
             </section>
 
             <!-- ============================================================ -->
-            <section class="concept-section" id="dev-env">
-                <h2><span class="section-num">10</span>开发环境：QEMU 虚机</h2>
-                <p class="lead">手头只有一台<strong>本地机器</strong>（Linux 笔记本 / 工作站 / WSL 2），没有独立云服务器，但仍想体验或直接上手改代码？<code>dev-env/</code> 会在本机起一台<strong>一次性的 OpenCloudOS 9 虚机</strong>，把 Cube Sandbox 装在虚机里跑，宿主机保持干净。</p>
+            <section class="concept-section" id="upgrade">
+                <h2><span class="section-num">7</span>升级到 v0.9.0</h2>
+                <p class="lead">从 ≤0.8 升到 0.9.0 <strong>不是普通滚动升级</strong>：计算面的旧 DaemonSet 要迁到 Operator 管理的逐节点 StatefulSet，本次<strong>不支持热迁移</strong>；必须先把旧计算节点上的沙箱全部清理，再按「先迁移数据库、先升 cube-master、再升 cube-api、最后换计算节点」的顺序推进。</p>
 
                 <div class="danger">
-                    <strong>不是生产部署方式。</strong><code>dev-env/</code> 是单机、密码认证、用完即弃的<strong>开发 / 体验</strong>环境。生产部署请走快速开始或多机集群部署，在 bare-metal 机器上执行。
+                    <strong>升级前先做三件事：</strong>① 备份数据库与 Helm values；② 确认所有旧计算节点上的沙箱可销毁；③ 阅读对应版本的升级说明。≤0.8 直接滚动升级会卡在 DaemonSet → StatefulSet 的架构变更上，且可能因数据库表结构变更导致旧组件报错。
+                </div>
+
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>步骤 1 · 备份与冻结</b>：备份 MySQL / PostgreSQL、Redis 与 Helm values；停止新的调度与模板构建，记录当前 <code>helm history</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 2 · 先迁移数据库</b>：CubeMaster / CubeOps / CubeTemplateCenter 启动时会自动迁移；若 <code>CUBE_AUTO_MIGRATION=false</code>，先离线执行迁移</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 3 · 升级控制面</b>：先升 <code>cube-master</code>，再升 <code>cube-api</code>；使用新版本的 <code>values.yaml</code>，<strong>不要</strong> <code>--reuse-values</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 4 · 隔离旧计算节点</b>：逐个 <code>node isolate</code>，等待在途调度结束</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 5 · 清空旧沙箱</b>：销毁旧计算节点上的<strong>全部</strong>沙箱；本次不能把运行中的沙箱随 DaemonSet 一起热迁到 StatefulSet</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 6 · 删除旧 DaemonSet</b>：删除计算面 DaemonSet（见下方命令）；需要原地复用节点时运行 <code>cleanup-node-host.sh</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 7 · 接入新计算节点</b>：部署新 StatefulSet 或混合部署的 systemd 节点；按 <code>nodeRollout</code> 分批滚动</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>步骤 8 · 验证</b>：<code>helm test</code>、<code>cubeopscli node list</code>、模板预热、创建 / 访问 / 删除沙箱各一次</div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead>
+                            <tr><th>变更点</th><th>v0.9.0 要求</th><th>不遵守的后果</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>计算面架构</td><td>旧 DaemonSet → Operator 管理的逐节点 StatefulSet；<strong>不支持本次热迁移</strong></td><td>旧 Pod 与新 StatefulSet 冲突，沙箱无法接管</td></tr>
+                            <tr><td>旧沙箱</td><td>升级前销毁旧计算节点上的全部沙箱</td><td>运行中沙箱丢失或无法恢复</td></tr>
+                            <tr><td>控制面升级顺序</td><td><strong>先 <code>cube-master</code>，再 <code>cube-api</code></strong></td><td>API 先升级会调用尚未迁移的 master 接口，出现版本不匹配</td></tr>
+                            <tr><td>数据库表结构</td><td>先迁移，再让新组件接流量；自动迁移或离线执行</td><td>新组件启动失败、查询报错</td></tr>
+                            <tr><td>PostgreSQL ≤0.8</td><td>迁移 <code>ADD COLUMN</code> 时，旧实例的缓存查询可能报 <code>SQLSTATE 0A000</code>；先摘流并停止所有旧实例，再启动新版本</td><td>旧连接持续报错，迁移无法完成</td></tr>
+                            <tr><td>Cubestor</td><td>新版本默认开启；旧集群若要保持关闭，显式设 <code>cubeCubestor.enabled: false</code></td><td>升级后自动启用 Cubestor，节点开始尝试挂载共享层</td></tr>
+                            <tr><td>独立生命周期组件</td><td>v0.9.0 已移除；空闲超时由 <code>Cubelet</code> 本地完成</td><td>继续保留旧副本配置没有意义，且可能误导排障</td></tr>
+                            <tr><td>Helm values</td><td>基于新 <code>values.yaml</code> 重新准备 <code>runtime-values.yaml</code>；不要 <code>--reuse-values</code></td><td>旧默认值覆盖新默认（HA、S3 制品、Cubestor）</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>7.1 删除旧 DaemonSet</h3>
+                <p>确认旧计算节点已隔离、沙箱已清空后，删除旧 DaemonSet：</p>
+<pre><code>kubectl -n cube-system delete daemonset --ignore-not-found \
+  cube-node cube-ops-agent cube-node-bootstrap cube-node-installer \
+  cube-node-pvm cube-juicefs cube-node-otelcol</code></pre>
+                <p>若原地复用节点，在已排空的节点上运行 <code>cleanup-node-host.sh</code>，并把 <code>CUBE_NETWORK_CIDR</code> 设为旧沙箱 CIDR；若同时切换 <code>cubeNode.hostNetwork</code>，需要重启节点。切换 hostNetwork 的迁移期间，按升级说明临时设置 <code>cubeNode.hostNetworkChangeAck: true</code>，迁移完成后移除。</p>
+
+                <h3>7.2 控制面与数据面升级命令</h3>
+                <p>仅升级控制面（计算节点暂不动）时，关闭 <code>nodeRollout</code>：</p>
+<pre><code>helm upgrade cube ./deploy/kubernetes/chart -n cube-system \
+  -f runtime-values.yaml --wait \
+  --set-string images.api.tag=&lt;tag&gt; \
+  --set nodeRollout.enabled=false</code></pre>
+                <p>混合部署的数据面升级：先隔离并排空节点，再升级，最后预热模板并取消隔离。</p>
+<pre><code><span class="c"># 隔离</span>
+kubectl exec -n cube-system deploy/cube-cubemastercli -- \
+  sh -lc 'cubeopscli --address "$CUBEOPSCLI_ADDRESS" --port "$CUBEOPSCLI_PORT" node isolate &lt;node-1&gt;'
+
+<span class="c"># 在计算节点上升级（版本必须与控制面一致）</span>
+sudo ./install-compute.sh --mode=upgrade --yes
+
+<span class="c"># 预热模板后取消隔离</span>
+kubectl exec -n cube-system deploy/cube-cubemastercli -- \
+  sh -lc 'cubemastercli --address "$CUBEMASTERCLI_ADDRESS" --port "$CUBEMASTERCLI_PORT" \
+    tpl redo --template-id &lt;template-id&gt; --node &lt;node-ip&gt;'
+kubectl exec -n cube-system deploy/cube-cubemastercli -- \
+  sh -lc 'cubeopscli --address "$CUBEOPSCLI_ADDRESS" --port "$CUBEOPSCLI_PORT" node unisolate &lt;node-1&gt;'</code></pre>
+
+                <div class="warning">
+                    <strong>分批发布与回滚：</strong>用 <code>nodeRollout.nodeSelector</code> 按 <code>cube.tencent.com/upgrade-group</code> 分批升级计算节点；控制面回滚用 <code>helm rollback</code>。不要把蓝色与绿色集群同时挂载同一个 S3 Volume。旧版本若仍有独立生命周期服务，按官方交接 / 回滚要求处理，不能直接走普通滚动升级。
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <section class="concept-section" id="dev-env">
+                <h2><span class="section-num">8</span>开发环境：QEMU 虚机</h2>
+                <p class="lead">手头只有一台<strong>本地机器</strong>（Linux 笔记本 / 工作站 / WSL 2），没有独立云服务器，但仍想体验或直接上手改代码？<code>dev-env/</code> 会在本机起一台<strong>一次性的 OpenCloudOS 9 虚机</strong>，把 CubeSandbox 装在虚机里跑，宿主机保持干净。</p>
+
+                <div class="danger">
+                    <strong>不是生产部署方式。</strong><code>dev-env/</code> 是单机、密码认证、用完即弃的<strong>开发 / 体验</strong>环境。生产部署请走 Kubernetes/Helm、混合部署或裸金属部署。
                 </div>
 
                 <h3>前置条件与自检</h3>
@@ -714,7 +823,7 @@ docker push &lt;内网仓库&gt;/cube/sandbox-code:latest</code></pre>
                         </thead>
                         <tbody>
                             <tr><td>宿主机能使用 KVM</td><td><code>/dev/kvm</code> 存在且可读写</td></tr>
-                            <tr><td>已开启嵌套虚拟化</td><td>Cube Sandbox 在虚机内还要再起一层 MicroVM，否则沙箱创建会失败</td></tr>
+                            <tr><td>已开启嵌套虚拟化</td><td>CubeSandbox 在虚机内还要再起一层 MicroVM，否则沙箱创建会失败</td></tr>
                             <tr><td>已安装 qemu、ssh 等命令</td><td><code>qemu-system-x86_64</code>（ARM64 上为 <code>qemu-system-aarch64</code>）、<code>qemu-img</code>、<code>curl</code>、<code>ssh</code>、<code>scp</code>、<code>setsid</code>、<code>python3</code></td></tr>
                         </tbody>
                     </table>
@@ -740,7 +849,7 @@ sudo modprobe -r kvm_intel &amp;&amp; sudo modprobe kvm_intel</code></pre>
                 </div>
 
                 <p>guest 就是一台普通的 OpenCloudOS 9 机器，<code>dnf</code>、<code>curl</code>、<code>docker</code> 都能直接用。在虚机内执行官方一键安装：</p>
-<pre><code>curl -sL https://github.com/tencentcloud/CubeSandbox/raw/master/deploy/one-click/online-install.sh | bash</code></pre>
+<pre><code>curl -sL https://github.com/TencentCloud/CubeSandbox/raw/master/deploy/one-click/online-install.sh | bash</code></pre>
 <pre><code><span class="c"># 国内环境建议走腾讯云镜像</span>
 curl -sL https://cnb.cool/CubeSandbox/CubeSandbox/-/git/raw/master/deploy/one-click/online-install.sh | MIRROR=cn bash</code></pre>
 
@@ -770,7 +879,7 @@ curl -sL https://cnb.cool/CubeSandbox/CubeSandbox/-/git/raw/master/deploy/one-cl
                         </thead>
                         <tbody>
                             <tr><td><code>127.0.0.1:10022</code></td><td><code>:22</code></td><td>虚机 SSH（始终转发）</td></tr>
-                            <tr><td><code>127.0.0.1:13000</code></td><td><code>:3000</code></td><td>Cube Sandbox 兼容 E2B 的 API</td></tr>
+                            <tr><td><code>127.0.0.1:13000</code></td><td><code>:3000</code></td><td>CubeSandbox 兼容 E2B 的 API</td></tr>
                             <tr><td><code>127.0.0.1:11443</code></td><td><code>:443</code></td><td>CubeProxy HTTPS</td></tr>
                         </tbody>
                     </table>
@@ -828,7 +937,7 @@ rm -rf dev-env/.workdir
 
             <!-- ============================================================ -->
             <section class="concept-section" id="downloads">
-                <h2><span class="section-num">11</span>下载与 Release</h2>
+                <h2><span class="section-num">9</span>下载与 Release</h2>
                 <p class="lead">CubeSandbox 的所有发布物都在同一个 Releases 页面上。先按场景对号入座，再照做即可——<strong>照着快速开始部署的话，你不需要本页</strong>，在线安装脚本会自动下载一键部署包并解析全部产物。</p>
 
                 <div class="table-wrap">
@@ -839,31 +948,34 @@ rm -rf dev-env/.workdir
                         <tbody>
                             <tr><td>标准部署（快速开始、裸金属）</td><td>什么都不用</td><td>在线安装脚本自动解析</td></tr>
                             <tr><td>PVM 部署（云服务器无 <code>/dev/kvm</code>）</td><td>宿主机内核包（rpm/deb）</td><td><code>kernel-release-*</code> Release</td></tr>
-                            <tr><td>离线部署</td><td>安装包、容器镜像、系统软件包</td><td>见第 8、9 节</td></tr>
+                            <tr><td>离线部署 / 混合部署</td><td>安装包、容器镜像、Helm Chart、系统软件包</td><td>见第 5、6 节</td></tr>
                             <tr><td>自建发布包 / 替换内核或镜像</td><td>guest 内核、guest 镜像</td><td><code>kernel-release-*</code> / <code>guest-image-*</code></td></tr>
                         </tbody>
                     </table>
                 </div>
 
-                <p>需要手动下载整包（<code>cube-sandbox-one-click-&lt;版本&gt;-&lt;架构&gt;.tar.gz</code>，架构为 <code>amd64</code> / <code>arm64</code>）：</p>
-<pre><code>wget https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/v0.6.0/cube-sandbox-one-click-v0.6.0-amd64.tar.gz</code></pre>
+                <p>需要手动下载整包（<code>cube-sandbox-one-click-v0.9.0-&lt;架构&gt;.tar.gz</code>，架构为 <code>amd64</code> / <code>arm64</code>）：</p>
+<pre><code>wget https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/v0.9.0/cube-sandbox-one-click-v0.9.0-amd64.tar.gz</code></pre>
+                <div class="tip">
+                    <strong>以 Releases 最新 tag 为准。</strong>上面的 <code>v0.9.0</code> 是当前稳定版本示例；下载前先看 Releases 页面是否有更新的补丁版本。v1.0.0 GA 计划于 2027 年 1 月上旬发布，届时 Terraform 部署器与旧的 CubeS3lvol 后端将移除。
+                </div>
 
                 <h3>PVM 部署：下载宿主机内核包</h3>
                 <p>PVM 部署中唯一需要手动下载的就是宿主机内核包——装上它、重启进入 PVM 内核即可获得 KVM 能力。PVM 的 guest 内核（<code>vmlinux-pvm</code>）已内置于一键部署包，安装时设 <code>CUBE_PVM_ENABLE=1</code> 即自动激活。内核包发布在专属的 <code>kernel-release-*</code> Release 上：</p>
                 <ul>
-                    <li><strong>RPM 系</strong>（OpenCloudOS、RHEL、CentOS、TencentOS、Fedora）：<code>kernel-*opencloudos9.cubesandbox.pvm.host*.x86_64.rpm</code></li>
+                    <li><strong>RPM 系</strong>（OpenCloudOS、RHEL、CentOS、TencentOS、Fedora）：按 release 页面下载 <code>kernel-*</code>、<code>kernel-core-*</code>、<code>kernel-modules-*</code>、<code>kernel-devel-*</code>、<code>kernel-headers-*</code> 等包，文件名以资产列表为准。</li>
                     <li><strong>DEB 系</strong>（Ubuntu、Debian）：<code>linux-image-*opencloudos9.cubesandbox.pvm.host*_amd64.deb</code></li>
                 </ul>
-                <p>资产列表中的 <code>kernel-headers-*</code>、<code>-dbg</code> 等为可选包，无需下载。<strong>OpenCloudOS 9 用户</strong>可直接用官方 yum 仓库 <code>dnf install</code> 一行直装，无需手动下载 rpm。</p>
+                <p>资产列表中的 <code>kernel-headers-*</code>、<code>-dbg</code> 等为可选包，按需下载。<strong>OpenCloudOS 9 用户</strong>可直接用官方 yum 仓库 <code>dnf install</code> 一行直装，无需手动下载 rpm。</p>
 
                 <h3>自建部署：下载 guest 内核与镜像</h3>
-                <p>只有在自行构建发布包或替换组件时才需要下载这些（一键部署包已全部自带）：</p>
+                <p>只有在自行构建发布包或替换组件时才需要下载这些（一键部署包已全部自带）。v0.9.0 默认打包 pin 的 guest 内核 tag 是 <code>kernel-release-20261208-1</code>；guest 镜像 tag 以 <code>deploy/release-assets.yaml</code> 为准：</p>
 <pre><code><span class="c"># guest 内核（发布在 kernel-release-* 下，文件名固定）</span>
-wget "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-260812-1/vmlinux-amd64"       <span class="c"># 裸金属/KVM，aarch64 用 vmlinux-arm64</span>
-wget "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-260812-1/vmlinux-pvm-amd64"    <span class="c"># PVM guest 内核（仅 x86_64）</span>
+wget "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-20261208-1/vmlinux-amd64"       <span class="c"># 裸金属/KVM，aarch64 用 vmlinux-arm64</span>
+wget "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-20261208-1/vmlinux-pvm-amd64"    <span class="c"># PVM guest 内核（仅 x86_64）</span>
 
-<span class="c"># guest 镜像（发布在 guest-image-* 下，内含 cube-guest-image-cpu.img）</span>
-wget https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/guest-image-260820-1/cube-guest-image-amd64.tar.gz
+<span class="c"># guest 镜像：tag 以 deploy/release-assets.yaml 为准</span>
+wget "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/&lt;guest-image-tag&gt;/cube-guest-image-amd64.tar.gz"
 tar -xzf cube-guest-image-amd64.tar.gz</code></pre>
                 <p>URL 中的 tag 会随发布递增（文件名固定，换 tag 即可）；最新 tag 可在 Releases 页面过滤 <code>kernel-release</code> / <code>guest-image</code> 查看。自建时把 <code>vmlinux</code> 放入 <code>deploy/one-click/assets/kernel-artifacts/</code> 即可。</p>
 
@@ -895,8 +1007,8 @@ gh release download &lt;tag&gt; --repo TencentCloud/CubeSandbox \
 
             <!-- ============================================================ -->
             <section class="concept-section" id="pitfalls">
-                <h2><span class="section-num">12</span>易错点与记忆卡片</h2>
-                <p class="lead">下面这些是三条路线最容易踩的坑，几乎都来自「默认配置」与「生产预期」之间的落差。</p>
+                <h2><span class="section-num">10</span>易错点与记忆卡片</h2>
+                <p class="lead">下面这些是 v0.9.0 环境路线最容易踩的坑，集中在「弃用路线」「新装默认」「升级迁移」与「存储边界」四类。</p>
 
                 <div class="table-wrap">
                     <table class="comparison-table">
@@ -904,47 +1016,67 @@ gh release download &lt;tag&gt; --repo TencentCloud/CubeSandbox \
                             <tr><th>易错点</th><th>为什么会错</th><th>正确做法</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>把 TKE worker 当成计算节点</td><td>默认都是 <code>2</code>，容易混为一谈</td><td>TKE worker 跑控制面 Pod；PVM 计算节点才跑 Cubelet 承载 sandbox，分开扩容</td></tr>
-                            <tr><td>默认内网模式下直接公网访问 WebUI / API</td><td>默认 <code>ENABLE_PUBLIC_NETWORK=false</code>，CLB 是 VPC 内网 VIP</td><td>经跳板机 / VPN 访问，或显式设 <code>true</code> 切公网并做加固</td></tr>
-                            <tr><td>只配了 <code>E2B_API_URL</code> 就以为能跑 E2B</td><td>sandbox 访问走 <code>*.cube.app</code> → cube-proxy</td><td>同时配好 cube.app 域名解析 + TLS 证书</td></tr>
+                            <tr><td>新部署仍选腾讯云 Terraform</td><td>旧教程仍把它写成「三条路线」之一</td><td>v0.9.0 已弃用、计划 v1.0.0 移除；新部署用 K8s/Helm 或混合部署</td></tr>
+                            <tr><td>把 Terraform 默认单副本当生产基线</td><td><code>cubemaster</code> / <code>cube-proxy</code> 默认 1 副本，DB 单实例</td><td>v0.9.0 新装默认多副本 HA + S3 制品 + Cubestor；生产用外部 HA 依赖</td></tr>
+                            <tr><td>生产使用内置 MySQL / Redis / MinIO</td><td>单副本、随集群一起起伏</td><td>仅测试可用；生产换外部 HA MySQL/PostgreSQL、Redis、S3/COS/MinIO</td></tr>
+                            <tr><td>离线混合部署计算节点包版本与控制面不一致</td><td>两边分别下载，tag 不同</td><td>用同一版本的发布包与 Chart；核对 <code>release-manifest.json</code> 与 <code>VERSION.txt</code></td></tr>
+                            <tr><td>≤0.8 直接滚动升级到 0.9.0</td><td>DaemonSet → StatefulSet <strong>不支持本次热迁移</strong></td><td>先隔离节点、销毁旧计算节点全部沙箱，再删除 DaemonSet、接入新节点</td></tr>
+                            <tr><td>先升 <code>cube-api</code> 再升 <code>cube-master</code></td><td>以为 API 只是无状态入口</td><td>严格先升 <code>cube-master</code>，再升 <code>cube-api</code></td></tr>
+                            <tr><td>先起新组件再迁数据库</td><td>忽略表结构变更的先后依赖</td><td>先迁移数据库；自动迁移或 <code>CUBE_AUTO_MIGRATION=false</code> 时离线执行</td></tr>
+                            <tr><td>PostgreSQL ≤0.8 升级直接放流量</td><td>旧实例缓存查询遇到 <code>ADD COLUMN</code> 报 <code>SQLSTATE 0A000</code></td><td>先摘流并停止所有旧实例，再启动新版本或离线迁移</td></tr>
+                            <tr><td>S3 后端上做 rootfs 在线扩容</td><td>S3 后端不支持根盘在线扩容</td><td>改用支持在线扩容的 ext4 / HybridStore 路径，或重建根盘</td></tr>
+                            <tr><td>fs-only 快照创建时同时扩 rootfs</td><td>fs-only 快照只保存文件系统层</td><td>创建 fs-only 快照时拒绝 rootfs 扩容；先扩再快照，或改用 full 快照</td></tr>
+                            <tr><td>运行中 Volume 尝试卸载</td><td>运行中的 Volume 只能挂载，不能卸载</td><td>先停止 / 销毁沙箱，再卸载；需要变更时重建沙箱</td></tr>
+                            <tr><td>Cubestor 用 <code>nbd</code> 前端并重启 <code>cubestord</code></td><td><code>nbd</code> 重启会断开活跃连接、中断运行沙箱</td><td>生产用 <code>nvme</code>；<code>nbd</code> 升级前必须隔离并驱逐沙箱</td></tr>
+                            <tr><td>给 Cubestor / JuiceFS 开 writeback</td><td>数据未真正落到对象存储就标记可恢复</td><td><code>CUBE_CUBESTOR_MOUNT_OPTS</code> 中 <code>--writeback</code> 必须关闭，否则 Cubestor 拒绝启动</td></tr>
+                            <tr><td>新集群继续选 <code>--backend s3</code>（CubeS3lvol）</td><td>旧后端已弃用，计划 v1.0.0 移除</td><td>改用 Cubestor（<code>--backend cubestor</code>）或 JuiceFS（<code>--backend jfs</code>）</td></tr>
                             <tr><td>离线镜像 <code>MIRROR</code> 与引用不一致</td><td>拉了 <code>-cn</code> 却没设 <code>MIRROR=cn</code>，或反之</td><td>引用与 <code>MIRROR</code> 成对出现；<code>docker images</code> 对照清单</td></tr>
                             <tr><td>用 snap 装 Docker</td><td>snap 沙箱读不到 <code>/usr/local/services</code></td><td><code>snap remove docker</code>，用 docker-ce / docker.io 软件包</td></tr>
                             <tr><td>dev-env 用 <code>Ctrl+a</code> 再 <code>x</code> 关机</td><td>相当于硬断电，可能损坏虚机</td><td>虚机内 <code>poweroff</code>，<code>run_vm.sh</code> 会自行退出</td></tr>
-                            <tr><td>虚机里 mysql 容器反复重启</td><td>RHEL 系 SELinux enforcing + bind mount</td><td>SELinux 切 <code>permissive</code>（create_vm 已默认），必要时手动 <code>setenforce 0</code></td></tr>
-                            <tr><td>以为 <code>destroy.sh</code> 一定清干净</td><td>回收站 / 隔离态资源 Terraform 感知不到</td><td>到控制台手动删 VPC、MySQL/Redis 回收站、CFS</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="memory-grid">
-                    <div class="memory-card"><b>两套资源</b>TKE worker <code>TENCENTCLOUD_TKE_NODE_COUNT</code> 跑控制面；PVM 计算节点 <code>TENCENTCLOUD_COMPUTE_NODE_COUNT</code> 跑沙箱。</div>
-                    <div class="memory-card"><b>默认内网</b><code>ENABLE_PUBLIC_NETWORK=false</code>，CLB 是 VPC 内网 VIP，只有 VPC 内可达。</div>
-                    <div class="memory-card"><b>四个安全组</b>jumpserver / compute / tke-pod / clb，最小权限；计算与 TKE 节点无公网入站。</div>
-                    <div class="memory-card"><b>集群需手动 DNS</b>Terraform 集群不自动解析 <code>*.cube.app</code>，要配 Private DNS / hosts / 公网 DNS。</div>
-                    <div class="memory-card"><b>离线三件事</b>真正需要公网的只有：下载安装包、装软件包、拉容器镜像。</div>
+                    <div class="memory-card"><b>Terraform 已弃用</b>v0.9.0 弃用、v1.0.0 移除；新部署选 K8s/Helm 或混合部署，Terraform 只作历史参考。</div>
+                    <div class="memory-card"><b>新装三默认</b>控制面与 CubeProxy 多副本 HA、<code>artifactStore.s3Backed=true</code>、<code>cubeCubestor.enabled=true</code>。</div>
+                    <div class="memory-card"><b>混合两条链路</b>K8s 跑控制面（<code>cubeNode.enabled=false</code>）；物理机用 systemd 跑 Cubelet，不加入 K8s。</div>
+                    <div class="memory-card"><b>内置依赖仅测试</b>内置 MySQL / Redis / MinIO 单副本；生产必须外部 HA。</div>
+                    <div class="memory-card"><b>生命周期</b>独立生命周期管理组件已移除；空闲超时由各节点 Cubelet 本地完成。</div>
+                    <div class="memory-card"><b>存储迁移</b>CubeS3lvol 已弃用；跨机存储用 Cubestor（nvme/nbd/ublk）或 JuiceFS，writeback 必须关闭。</div>
+                    <div class="memory-card"><b>离线混合顺序</b>先导入并安装控制面 Chart / 镜像，再逐台 systemd 安装计算节点；两边版本必须一致。</div>
+                    <div class="memory-card"><b>≤0.8 升级</b>先清旧计算节点全部沙箱；DaemonSet → StatefulSet 不支持热迁移。</div>
+                    <div class="memory-card"><b>升级顺序</b>先迁移数据库 → 先升 <code>cube-master</code> → 再升 <code>cube-api</code> → 最后换计算节点。</div>
+                    <div class="memory-card"><b>Cubestor 前端</b>生产用 <code>nvme</code>；<code>nbd</code> 重启会中断沙箱；<code>ublk</code> 需新内核。</div>
                     <div class="memory-card"><b>dev-env 三条命令</b><code>create_vm.sh</code> → <code>run_vm.sh</code>（终端 A）→ <code>login.sh</code>（终端 B）。</div>
-                    <div class="memory-card"><b>端口映射</b>SSH <code>10022→22</code>；<code>EXTRA_FORWARDS="13000:3000 11443:443"</code>。</div>
-                    <div class="memory-card"><b>按量计费</b>所有资源硬编码 POSTPAID，用完 <code>destroy.sh</code> 释放；长期用才改 PREPAID。</div>
                 </div>
             </section>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="quiz">
-                <h2><span class="section-num">13</span>自测题</h2>
+                <h2><span class="section-num">11</span>自测题</h2>
                 <p class="lead">合上页面，先自己回答，再展开对照。</p>
 
                 <div class="quiz">
                     <h4>自测</h4>
                     <details>
-                        <summary>1. 默认配置下，为什么从公网访问不到 cube-webui？如果要临时切到公网，需要改哪个变量、注意什么？</summary>
-                        <p>因为默认 <code>TENCENTCLOUD_ENABLE_PUBLIC_NETWORK=false</code>，cube-api / cube-proxy / cube-webui 关联的是 <strong>VPC 内网 CLB</strong>（来源 <code>10.0.0.0/16</code>），只有 VPC 内（经跳板机 / VPN）可访问。设为 <code>true</code> 会重建 CLB 并放行 <code>0.0.0.0/0</code>。注意 WebUI 目前不带任何鉴权，cube-api 默认也不校验凭证，开启公网前必须做源 IP 白名单 / Auth Callback 等加固。</p>
+                        <summary>1. v0.9.0 新生产部署为什么不选腾讯云 Terraform？替代路线是什么？</summary>
+                        <p>Terraform 部署器在 v0.9.0 已弃用、计划 v1.0.0 移除，官方导航已不再提供该入口；它的默认还是单副本 POC（<code>cube-master</code> / <code>cube-proxy</code> 1 副本、云 MySQL / Redis 单实例），不适合作为生产基线。新部署走 Kubernetes/Helm，或「K8s 控制面 + 物理机 systemd 数据面」混合部署；无公网时叠加离线安装。</p>
                     </details>
                     <details>
-                        <summary>2. 离线部署时安装器报 <code>pull failed … and no local copy is cached</code>，如何定位？</summary>
-                        <p>说明某个镜像没 <code>load</code> 进来，或 load 的引用（tag / 仓库）与安装器解析出的不一致。用 <code>docker images</code> 对照部署包默认引用（<code>env.example</code>，或 <code>grep -rhE '_IMAGE.*_DEFAULT="' scripts/</code> 查），再检查 <code>MIRROR</code> 是否与拉取的 <code>-cn</code> / <code>-int</code> 引用一致。注意 <code>WARN: pull failed but local image exists; using cached copy</code> 是预期行为，不是错误。</p>
+                        <summary>2. 混合部署的离线安装顺序是什么？哪两项版本必须一致？</summary>
+                        <p>先把控制面镜像与 Helm Chart 导入 K8s 可访问的内网仓库并完成 Helm 安装，再在每台计算节点用离线包执行 systemd 安装。计算节点发布包版本必须与控制面 Chart / 镜像版本一致；同时保证 S3 制品存储与 Cubestor 的对象存储 / 元数据引擎从两个平面都可达。核对 <code>release-manifest.json</code> 与 <code>/usr/local/services/cubetoolbox/VERSION.txt</code>。</p>
                     </details>
                     <details>
-                        <summary>3. 在 dev-env 里想用宿主机 <code>13000</code> 访问虚机里的 Cube API（3000 端口），怎么起虚机？</summary>
+                        <summary>3. 从 0.8 升级到 0.9.0，为什么要先清空旧计算节点的沙箱？控制面升级顺序是什么？</summary>
+                        <p>因为计算面从旧 DaemonSet 迁到 Operator 管理的逐节点 StatefulSet，本次<strong>不支持热迁移</strong>；旧节点上的运行中沙箱无法随 DaemonSet 一起接管。控制面必须<strong>先升 <code>cube-master</code>，再升 <code>cube-api</code></strong>，数据库表结构变更要先迁移；PostgreSQL ≤0.8 遇到 <code>ADD COLUMN</code> 时，旧连接可能报 <code>SQLSTATE 0A000</code>，需先摘流停止旧实例。</p>
+                    </details>
+                    <details>
+                        <summary>4. Cubestor 的前端怎么选？为什么不能启用 JuiceFS writeback？</summary>
+                        <p>生产推荐 <code>nvme</code>：<code>cubestord</code> 重启后内核自动重连，沙箱不中断；<code>ublk</code> 需要内核 ≥6.6，可选；<code>nbd</code> 重启会断开活跃连接并中断运行沙箱，升级前必须隔离并驱逐。JuiceFS writeback 必须关闭，否则 Cubestor 会拒绝启动并报错，因为数据要先真正落到对象存储才算可跨机恢复。</p>
+                    </details>
+                    <details>
+                        <summary>5. 在 dev-env 里想用宿主机 <code>13000</code> 访问虚机里的 Cube API（3000 端口），怎么起虚机？</summary>
                         <p>用 <code>EXTRA_FORWARDS</code> 启动：<code>EXTRA_FORWARDS="13000:3000 11443:443" ./run_vm.sh</code>，条目统一绑定在宿主机 <code>127.0.0.1</code>。若端口被占可换一个（如 <code>23000:3000</code>）；也可以不改启动参数、临时开隧道：<code>ssh -N -L 13000:127.0.0.1:3000 -p 10022 opencloudos@127.0.0.1</code>。</p>
                     </details>
                 </div>
@@ -967,3 +1099,9 @@ gh release download &lt;tag&gt; --repo TencentCloud/CubeSandbox \
     <button id="back-to-top" aria-label="回到顶部">↑</button>
 </body>
 </html>
+
+
+
+
+
+

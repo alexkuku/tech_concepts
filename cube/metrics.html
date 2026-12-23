@@ -23,7 +23,7 @@
                 </svg>
                 <span>指标与性能基准</span>
             </h1>
-            <p class="subtitle">把请求、资源、网络三类指标串成一条可观测链路，用 PromQL 定位性能与容量问题</p>
+            <p class="subtitle">把请求、资源、网络与 Webhook 指标串成一条可观测链路，用 PromQL 定位性能与容量问题</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
                 <span class="badge badge-outline">第 14 章</span>
@@ -95,7 +95,7 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 14 章</span>
                 <h1>指标与性能基准</h1>
-                <p>本页把 CubeSandbox 的三类指标串成一张可观测地图：<strong>CubeProxy 请求指标</strong>回答「请求进出是否正常」，<strong>沙箱资源指标</strong>回答「沙箱吃了多少 CPU 与内存」，<strong>沙箱网络指标</strong>回答「流量是否被转发、Session 与 SNAT 端口是否吃紧」。读完你应能配置抓取任务、写出正确的 PromQL、并用这些指标把性能与容量问题定位到具体组件。</p>
+                <p>本页对齐 CubeSandbox v0.9.0，把核心指标串成一张可观测地图：<strong>CubeProxy 请求指标</strong>回答「请求进出是否正常」，<strong>沙箱资源指标</strong>回答「沙箱吃了多少 CPU 与内存」，<strong>沙箱网络指标</strong>回答「流量是否被转发、Session 与 SNAT 端口是否吃紧」，<strong>CubeMaster Webhook 指标</strong>回答「控制面回调队列是否健康」。读完你应能配置抓取任务、写出正确的 PromQL、并用这些指标把性能与容量问题定位到具体组件。</p>
                 <div class="page-meta">
                     <span>📖 预计 40 分钟</span>
                     <span>🎯 难度：进阶</span>
@@ -106,21 +106,22 @@
             <div class="toc">
                 <h3>本节导航</h3>
                 <ul>
-                    <li><a href="#overview">1. 指标全景：三类指标与采集视角</a></li>
+                    <li><a href="#overview">1. 指标全景：三类核心指标与采集视角</a></li>
                     <li><a href="#cubeproxy">2. CubeProxy 请求指标</a></li>
                     <li><a href="#resource">3. 沙箱资源指标：host_sandbox 与 guest_workload</a></li>
                     <li><a href="#network">4. 沙箱网络指标：流量 / Session / SNAT</a></li>
-                    <li><a href="#comparison">5. 三类指标对比速查</a></li>
-                    <li><a href="#performance">6. 用指标做性能基准与 SLO</a></li>
-                    <li><a href="#pitfalls">7. 易错点与最佳实践</a></li>
-                    <li><a href="#quiz">8. 记忆卡片与自测</a></li>
+                    <li><a href="#webhook">5. Webhook 指标</a></li>
+                    <li><a href="#comparison">6. 三类指标对比速查</a></li>
+                    <li><a href="#performance">7. 用指标做性能基准与 SLO</a></li>
+                    <li><a href="#pitfalls">8. 易错点与最佳实践</a></li>
+                    <li><a href="#quiz">9. 记忆卡片与自测</a></li>
                 </ul>
             </div>
 
             <!-- ============ 1. 全景 ============ -->
             <section class="concept-section" id="overview">
-                <h2><span class="section-num">1</span>指标全景：三类指标与采集视角</h2>
-                <p>CubeSandbox 的指标由<strong>三个互相独立、各自拥有端点</strong>的导出器提供。它们从不同视角描述同一条「请求 → 沙箱 → 网络 → 宿主机」的链路，因此<strong>不能彼此相加，也不能互相替代</strong>。</p>
+                <h2><span class="section-num">1</span>指标全景：三类核心指标与采集视角</h2>
+                <p>CubeSandbox 的<strong>沙箱观测</strong>由<strong>三个互相独立、各自拥有端点</strong>的导出器提供。它们从不同视角描述同一条「请求 → 沙箱 → 网络 → 宿主机」的链路，因此<strong>不能彼此相加，也不能互相替代</strong>；此外，各控制面组件与 <strong>CubeMaster Webhook</strong> 还暴露各自的组件指标，用于观察平台自身健康。</p>
 
                 <div class="table-wrap">
                     <table>
@@ -163,6 +164,25 @@
                 <div class="info">
                     <strong>三个独立端点，不要混淆。</strong>CubeProxy 的 <code>/metrics</code> 在 <code>18082</code>；资源指标在 <code>9998/v1/metrics/resource</code>；网络指标在 <code>9998/v1/metrics/network</code>。三者都<strong>独立于</strong> Cubelet 通用指标端点 <code>/v1/metrics</code>，且都需要各自配置独立的 Prometheus 抓取任务。
                 </div>
+
+                <h3>1.1 组件指标端点一览</h3>
+                <p>v0.9.0 各组件在 Pod Network 内暴露 Prometheus 指标（Cubelet 的本机端口为 <code>9998</code>），建议按组件建立独立抓取任务。组件指标与上表三类沙箱指标是不同端点，<strong>不要只抓 <code>9998</code> 就以为覆盖了控制面</strong>。</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>组件</th><th>默认端口</th><th>指标路径</th><th>重点观测</th></tr></thead>
+                        <tbody>
+                            <tr><td><strong>CubeMaster</strong></td><td><code>8089</code></td><td><code>/metrics</code></td><td>调度、异步任务与 Webhook 指标</td></tr>
+                            <tr><td><strong>CubeTemplateCenter</strong></td><td><code>8090</code></td><td><code>/metrics</code></td><td>模板构建、镜像与产物处理</td></tr>
+                            <tr><td><strong>CubeAPI</strong></td><td><code>13000</code></td><td><code>/metrics</code></td><td>E2B 兼容 API 的请求、错误与延迟</td></tr>
+                            <tr><td><strong>CubeOps</strong></td><td><code>3010</code></td><td><code>/metrics</code></td><td>运营管理服务自身健康（不参与追踪上报）</td></tr>
+                            <tr><td><strong>CubeProxy</strong></td><td><code>18082</code></td><td><code>/metrics</code></td><td>请求、并发、路由缓存与 Redis 错误</td></tr>
+                            <tr><td><strong>CubeEgress</strong></td><td><code>9091</code></td><td><code>/metrics</code></td><td>出网代理与 SNAT 相关</td></tr>
+                            <tr><td><strong>Cubestor</strong></td><td><code>19092</code></td><td><code>/metrics</code></td><td>存储、配额与 reclaim 指标</td></tr>
+                            <tr><td><strong>Cubelet</strong></td><td><code>9998</code></td><td><code>/v1/metrics</code></td><td>通用指标；另见 <code>/v1/metrics/resource</code>、<code>/v1/metrics/network</code></td></tr>
+                            <tr><td><strong>OTel Collector</strong></td><td><code>8888</code></td><td><code>/metrics</code></td><td>Collector 自监控（导出失败、队列等）</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
             <!-- ============ 2. CubeProxy ============ -->
@@ -170,21 +190,22 @@
                 <h2><span class="section-num">2</span>CubeProxy 请求指标</h2>
                 <p>CubeProxy 为选定的沙箱数据面路由提供 Prometheus 格式的请求指标，用于观测请求流量、并发请求、成功率、失败率和请求延迟。指标保存在 Nginx 内存共享字典中，<strong>CubeProxy 重启后 Counter、Gauge、Histogram 全部重置</strong>。</p>
 
-                <h3>2.1 启用与禁用：默认关闭（opt-in）</h3>
-                <p>请求指标<strong>默认关闭</strong>，需将环境变量 <code>CUBE_PROXY_METRICS_ENABLE</code> 设为真值（<code>1</code>、<code>on</code>、<code>true</code> 或 <code>yes</code>）才启用：</p>
-                <pre><code><span class="c"># 启用请求指标</span>
+                <h3>2.1 启用与禁用：默认值随部署形态不同</h3>
+                <p>CubeProxy 请求指标的默认值<strong>并非一律关闭</strong>：<strong>standalone（裸机 / 二进制 systemd）默认关闭</strong>，<strong>Helm 与 Docker（one-click docker compose）默认开启</strong>。standalone 只有把 <code>CUBE_PROXY_METRICS_ENABLE</code> 设为 <code>1</code>、<code>on</code>、<code>true</code> 或 <code>yes</code> 才开启；设为其他值、空值或不设置时保持关闭。</p>
+                <pre><code><span class="c"># standalone：显式启用请求指标</span>
 CUBE_PROXY_METRICS_ENABLE=1</code></pre>
-                <p>设为其他任意值、空值或不设置时指标保持关闭。禁用时 CubeProxy 不记录任何请求样本，数据面请求阶段完全跳过指标采集，<strong>不创建指标监听器、不监听任何端口</strong>——此时 <code>CUBE_PROXY_METRICS_LISTEN</code> 的取值会被忽略。</p>
+                <p>禁用时 CubeProxy 不记录任何请求样本，数据面请求阶段完全跳过指标采集，<strong>不创建指标监听器、不监听任何端口</strong>——此时 <code>CUBE_PROXY_METRICS_LISTEN</code> 的取值会被忽略。</p>
 
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>部署方式</th><th>开关配置项（均默认关闭）</th><th>监听地址配置项（可选）</th></tr>
+                            <tr><th>部署方式</th><th>默认值</th><th>开关配置项</th><th>监听地址配置项（可选）</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>one-click（docker compose）</td><td>在 <code>.env</code> 设 <code>CUBE_PROXY_METRICS_ENABLE=1</code></td><td><code>CUBE_PROXY_METRICS_LISTEN</code></td></tr>
-                            <tr><td>Helm chart</td><td>在 values 设 <code>cubeProxy.metrics.enabled=true</code></td><td><code>cubeProxy.metrics.listen</code></td></tr>
-                            <tr><td>Terraform（TKE）</td><td>在 tfvars 设 <code>cube_proxy_metrics_enabled = true</code></td><td><code>cube_proxy_metrics_listen</code></td></tr>
+                            <tr><td><strong>standalone</strong>（裸金属 / 二进制 systemd）</td><td><strong>关闭</strong></td><td><code>CUBE_PROXY_METRICS_ENABLE</code>：仅 <code>1</code>/<code>on</code>/<code>true</code>/<code>yes</code> 开启</td><td><code>CUBE_PROXY_METRICS_LISTEN</code></td></tr>
+                            <tr><td><strong>Helm chart</strong></td><td><strong>开启</strong></td><td><code>cubeProxy.metrics.enabled=true</code>（默认）；显式设 <code>false</code> 关闭</td><td><code>cubeProxy.metrics.listen</code></td></tr>
+                            <tr><td><strong>Docker</strong>（one-click docker compose）</td><td><strong>开启</strong></td><td><code>CUBE_PROXY_METRICS_ENABLE</code> 默认真值；显式设 <code>0</code>/<code>false</code> 关闭</td><td><code>CUBE_PROXY_METRICS_LISTEN</code></td></tr>
+                            <tr><td><strong>Terraform</strong>（TKE）</td><td>由 tfvars 决定</td><td><code>cube_proxy_metrics_enabled</code></td><td><code>cube_proxy_metrics_listen</code></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -221,6 +242,8 @@ CUBE_PROXY_METRICS_LISTEN=0.0.0.0:18082</code></pre>
                             <tr><td><code>cube_proxy_request_total</code></td><td>Counter</td><td><code>route</code>、<code>method</code>、<code>result</code></td><td>已完成且被统计的请求次数</td></tr>
                             <tr><td><code>cube_proxy_inflight_requests</code></td><td>Gauge</td><td><code>route</code></td><td>已开始但尚未完成的被统计请求数</td></tr>
                             <tr><td><code>cube_proxy_upstream_response_seconds</code></td><td>Histogram</td><td><code>route</code>、<code>method</code>、<code>result</code></td><td>沙箱开始响应所需时间（秒）</td></tr>
+                            <tr><td><code>cube_proxy_route_cache_total</code></td><td>Counter</td><td><code>result</code>（<code>hit</code> / <code>miss</code> / <code>stale_hit</code>）</td><td>沙箱路由缓存查询结果次数；<code>stale_hit</code> 表示命中但缓存已过期</td></tr>
+                            <tr><td><code>cube_proxy_redis_errors_total</code></td><td>Counter</td><td>以组件实际暴露为准</td><td>CubeProxy 访问 Redis 时的错误次数，用于发现路由/状态依赖异常</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -289,6 +312,14 @@ CUBE_PROXY_METRICS_LISTEN=0.0.0.0:18082</code></pre>
     rate(cube_proxy_upstream_response_seconds_bucket[5m])
   )
 )</code></pre>
+                <span class="code-label">promql · 路由缓存命中率与 stale 命中</span>
+                <pre><code>sum by (result) (rate(cube_proxy_route_cache_total[5m]))
+
+sum(rate(cube_proxy_route_cache_total{result="hit"}[5m]))
+/
+clamp_min(sum(rate(cube_proxy_route_cache_total[5m])), 1e-9)</code></pre>
+                <span class="code-label">promql · Redis 错误速率</span>
+                <pre><code>sum(rate(cube_proxy_redis_errors_total[5m])) &gt; 0</code></pre>
 
                 <h3>2.9 故障排查</h3>
                 <div class="table-wrap">
@@ -883,9 +914,65 @@ cubesandbox_network_snat_ports_capacity</code></pre>
 sudo tail -200 /data/log/Cubelet/Cubelet-req.log</code></pre>
             </section>
 
-            <!-- ============ 5. 对比 ============ -->
+            <!-- ============ 5. Webhook ============ -->
+            <section class="concept-section" id="webhook">
+                <h2><span class="section-num">5</span>Webhook 指标：CubeMaster 回调队列</h2>
+                <p>沙箱生命周期事件、异步任务完成等回调由 <strong>CubeMaster</strong> 统一接收、排队与投递。Webhook 指标帮助区分「回调没来」「回调排不上队」与「回调投递失败」，是控制面排障的重要补充。指标在 CubeMaster 的 <code>:8089/metrics</code> 暴露，与三类沙箱指标相互独立。</p>
+
+                <h3>5.1 指标族</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>指标</th><th>类型</th><th>标签</th><th>含义</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>cubemaster_webhook_operations_total</code></td><td>Counter</td><td><code>operation</code>、<code>result</code></td><td>Webhook 操作次数，可按操作类型与结果（成功/失败）拆分</td></tr>
+                            <tr><td><code>cubemaster_webhook_claim_age_seconds</code></td><td>Histogram / Gauge（以 <code># TYPE</code> 为准）</td><td>以组件实际暴露为准</td><td>Webhook 任务从入队到被 claim 的等待时长，持续升高说明消费能力不足</td></tr>
+                            <tr><td><code>cubemaster_webhook_ingress_depth</code></td><td>Gauge</td><td>无或组件定义</td><td>入站 Webhook 队列当前积压深度</td></tr>
+                            <tr><td><code>cubemaster_webhook_inflight</code></td><td>Gauge</td><td>无或组件定义</td><td>当前正在处理的 Webhook 数</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="info">
+                    <strong>口径提示：</strong><code>ingress_depth</code> 是「还没被取走」的积压量，<code>inflight</code> 是「已取走但尚未完成」的处理量；二者同时升高通常意味着下游回调端点变慢或失败重试堆积，而不是单纯流量上涨。
+                </div>
+
+                <h3>5.2 PromQL 与告警起点</h3>
+                <span class="code-label">promql · Webhook 操作速率与失败</span>
+                <pre><code>sum by (operation, result) (
+  rate(cubemaster_webhook_operations_total[5m])
+)
+
+sum by (operation) (
+  rate(cubemaster_webhook_operations_total{result="fail"}[5m])
+)</code></pre>
+                <span class="code-label">promql · 积压与并发</span>
+                <pre><code>max(cubemaster_webhook_ingress_depth)
+max(cubemaster_webhook_inflight)</code></pre>
+                <span class="code-label">promql · claim 等待 P95（若为 Histogram）</span>
+                <pre><code>histogram_quantile(
+  0.95,
+  sum by (le) (rate(cubemaster_webhook_claim_age_seconds_bucket[5m]))
+)</code></pre>
+                <p>若 <code>cubemaster_webhook_claim_age_seconds</code> 实际暴露为 Gauge，则改用 <code>max(cubemaster_webhook_claim_age_seconds)</code>。告警建议：<code>ingress_depth</code> 持续大于目标水位、<code>result="fail"</code> 速率大于 0、claim 年龄持续升高，三者任一都值得介入。</p>
+
+                <h3>5.3 故障排查</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>现象</th><th>常见原因与处理方式</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>ingress_depth</code> 持续升高</td><td>回调端点慢或不可达、消费者不足；先查下游延迟与失败，再评估扩容</td></tr>
+                            <tr><td><code>inflight</code> 长时间贴顶</td><td>处理并发被打满，检查慢回调、超时设置与重试风暴</td></tr>
+                            <tr><td><code>claim_age_seconds</code> 持续升高</td><td>入队后长时间无人 claim：CubeMaster 过载或消费者异常</td></tr>
+                            <tr><td><code>operations_total{result="fail"}</code> 增长</td><td>回调目标返回 5xx、鉴权失败或网络不通；结合 CubeMaster 日志中的 URL 与状态码定位</td></tr>
+                            <tr><td><code>:8089/metrics</code> 无 Webhook 指标</td><td>确认抓取的是 CubeMaster 端口、Webhook 功能已启用且确实有回调流量</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>Webhook 指标属于<strong>控制面运维指标</strong>，不进入下一节的三类沙箱指标对比表；需要与沙箱事件关联时，可用回调里的 <code>sandbox_id</code> / 任务 ID 回查资源与网络指标。</p>
+            </section>
+
+            <!-- ============ 6. 对比 ============ -->
             <section class="concept-section" id="comparison">
-                <h2><span class="section-num">5</span>三类指标对比速查</h2>
+                <h2><span class="section-num">6</span>三类指标对比速查</h2>
                 <p>同一张表横向对比三类指标：类型、标签、语义、典型 PromQL 与常见问题。<strong>它们回答不同问题，不能互相替代或相加。</strong></p>
                 <div class="table-wrap">
                     <table class="comparison-table">
@@ -920,7 +1007,7 @@ sudo tail -200 /data/log/Cubelet/Cubelet-req.log</code></pre>
                             </tr>
                             <tr>
                                 <td>常见问题</td>
-                                <td>默认关闭；只有两类 route 计入；重启即清零；无鉴权</td>
+                                <td>默认值随部署形态：standalone 默认关，Helm / Docker 默认开；只有两类 route 计入；重启即清零；无鉴权</td>
                                 <td>两种视角不可相加；上限缺失即无分母；guest 依赖能力版本 1；并发抓取上限 2</td>
                                 <td>无序列 ≠ 零流量；SNAT 占用率非精确余量；抓取并发上限 2；删除 best-effort</td>
                             </tr>
@@ -929,9 +1016,9 @@ sudo tail -200 /data/log/Cubelet/Cubelet-req.log</code></pre>
                 </div>
             </section>
 
-            <!-- ============ 6. 性能基准 ============ -->
+            <!-- ============ 7. 性能基准 ============ -->
             <section class="concept-section" id="performance">
-                <h2><span class="section-num">6</span>用指标做性能基准与 SLO</h2>
+                <h2><span class="section-num">7</span>用指标做性能基准与 SLO</h2>
                 <p>这三份官方页面<strong>只定义指标语义，不提供具体基准数字</strong>。要做性能基准，应先用上面的指标把「请求面 → 资源面 → 网络面」串成可复现的观测口径，再据此定义 SLO。官方性能基准数据见「可观测性」章节中的性能基准页面。</p>
 
                 <h3>6.1 建立最小可复现基准的三个口径</h3>
@@ -1005,9 +1092,9 @@ sudo tail -200 /data/log/Cubelet/Cubelet-req.log</code></pre>
                 </div>
             </section>
 
-            <!-- ============ 7. 易错点 ============ -->
+            <!-- ============ 8. 易错点 ============ -->
             <section class="concept-section" id="pitfalls">
-                <h2><span class="section-num">7</span>易错点与最佳实践</h2>
+                <h2><span class="section-num">8</span>易错点与最佳实践</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
@@ -1022,24 +1109,30 @@ sudo tail -200 /data/log/Cubelet/Cubelet-req.log</code></pre>
                             <tr><td>未配置有限上限却期待使用率指标</td><td>无上限时 <code>*_limit_*</code> 不导出，只能查实际使用量，无法算有明确分母的使用率</td></tr>
                             <tr><td>混用 <code>collection_interval</code> 与 <code>scrape_interval</code></td><td>前者控制 Cubelet 采集频率，后者控制样本写入频率，调优需分别检查</td></tr>
                             <tr><td>CubeProxy 重启后期望 Counter 连续</td><td>指标存在内存共享字典，重启即重置，应视为普通 reset</td></tr>
+                            <tr><td>笼统地说「CubeProxy 指标默认关闭」</td><td>默认值随部署形态不同：standalone 默认关闭（仅 <code>1</code>/<code>on</code>/<code>true</code>/<code>yes</code> 开启），Helm / Docker 默认开启</td></tr>
+                            <tr><td>只抓 Cubelet <code>9998</code> 就以为覆盖全部指标</td><td>控制面与数据面组件另有 <code>8089</code>/<code>8090</code>/<code>13000</code>/<code>3010</code>/<code>18082</code>/<code>9091</code>/<code>19092</code> 等端点，应按组件建独立 job</td></tr>
+                            <tr><td>把动态 resize 当成无限次内存扩容</td><td>同一快照链最多 <strong>8 次</strong>内存扩容，第 9 次返回 <code>NoSlotAvailable</code>；到上限前应重建快照链或新建沙箱</td></tr>
+                            <tr><td>在 S3 后端请求 <code>rootfsSize</code> 扩容</td><td>S3 后端拒绝 <code>rootfsSize</code>；需要定制 rootfs 大小时改用支持该能力的存储后端</td></tr>
                             <tr><td>将三个端点暴露到不可信网络</td><td>CubeProxy 与 Cubelet 端点均无内置鉴权/TLS，只在可信管理网络开放并做来源限制</td></tr>
                             <tr><td>忘记端点并发上限</td><td>资源与网络端点均最多同时处理 2 个抓取，重复 job 或手工并发会触发 503</td></tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="tip">
-                    <strong>最佳实践：</strong>为请求、资源、网络分别建独立抓取 job（<code>cube-proxy</code> / <code>resource</code> / <code>network</code>），这样能独立调整间隔与 <code>metric_relabel_configs</code>；对三类指标分别设置可用性、延迟、容量告警，而不是只看单一 CPU 或单一计数器。
+                    <strong>最佳实践：</strong>为请求、资源、网络分别建独立抓取 job（<code>cube-proxy</code> / <code>resource</code> / <code>network</code>），并给 CubeMaster <code>8089</code>、CubeAPI <code>13000</code>、TemplateCenter <code>8090</code> 等组件单独建 job，这样能独立调整间隔与 <code>metric_relabel_configs</code>；对三类沙箱指标与 Webhook / 控制面指标分别设置可用性、延迟、容量告警，而不是只看单一 CPU 或单一计数器。
                 </div>
             </section>
 
-            <!-- ============ 8. 记忆卡片与自测 ============ -->
+            <!-- ============ 9. 记忆卡片与自测 ============ -->
             <section class="concept-section" id="quiz">
-                <h2><span class="section-num">8</span>记忆卡片与自测</h2>
+                <h2><span class="section-num">9</span>记忆卡片与自测</h2>
 
                 <div class="memory-grid">
-                    <div class="memory-card"><b>CubeProxy 三指标</b>request_total（Count）＋ inflight（Gauge）＋ upstream_response（Histogram），只看两类 route：<code>sandbox_exec</code>、<code>sandbox_files</code>。</div>
+                    <div class="memory-card"><b>CubeProxy 五指标</b>request_total（Counter）＋ inflight（Gauge）＋ upstream_response（Histogram）＋ route_cache（Counter, hit/miss/stale_hit）＋ redis_errors（Counter），只看两类 route：<code>sandbox_exec</code>、<code>sandbox_files</code>。</div>
                     <div class="memory-card"><b>两个资源视角</b><code>host_sandbox</code> 宿主机记账（含 VMM）；<code>guest_workload</code> 工作负载 cgroup（需能力版本 1）；<strong>不可相加</strong>。</div>
                     <div class="memory-card"><b>网络归属键</b>标签用 <code>sandbox_ip</code> 而非 <code>sandbox_id</code>；无序列 = 数据缺失，≠ 零流量。</div>
+                    <div class="memory-card"><b>组件端点</b>8089 CubeMaster · 8090 TemplateCenter · 13000 CubeAPI · 3010 CubeOps · 18082 CubeProxy · 9091 CubeEgress · 19092 Cubestor · 9998/v1/metrics Cubelet · 8888 Collector。</div>
+                    <div class="memory-card"><b>Webhook 四指标</b><code>operations_total{operation,result}</code> · <code>claim_age_seconds</code> · <code>ingress_depth</code> · <code>inflight</code>，看积压与投递失败。</div>
                     <div class="memory-card"><b>重置边界</b>CubeProxy 重启、ensure 成功、metadata upsert、IP 重分配都会让 Counter 从零开始。</div>
                 </div>
 
@@ -1056,6 +1149,10 @@ sudo tail -200 /data/log/Cubelet/Cubelet-req.log</code></pre>
                     <details>
                         <summary>3. 某沙箱在 Prometheus 中完全没有 sandbox_ip 时间序列，是否等于「该沙箱没有网络流量」？为什么？</summary>
                         <p>不等于。eBPF 数据面只做 lookup，key 不存在时立即返回，<strong>不会</strong>自动创建 entry；entry 由用户态在 TAP 生命周期中 ensure 创建。如果 ensure 失败（如 map 打开失败、map 已满、UpdateAny 失败），该沙箱会缺少时间序列，但网络转发可能仍然正常。因此「无序列」表示 map 中不存在这个 key（数据缺失），必须结合 Cubelet 的 metrics ensure 告警以及活跃 TAP/IP 列表与 Prometheus 的 sandbox_ip 集合对比来判断覆盖情况。</p>
+                    </details>
+                    <details>
+                        <summary>4. CubeProxy 请求指标默认开还是关？为什么不能一概而论？</summary>
+                        <p>默认值随部署形态不同：<strong>standalone 默认关闭</strong>，<code>CUBE_PROXY_METRICS_ENABLE</code> 仅在取 <code>1</code>/<code>on</code>/<code>true</code>/<code>yes</code> 时开启；<strong>Helm 与 Docker（one-click docker compose）默认开启</strong>，需要关闭时显式设 <code>cubeProxy.metrics.enabled=false</code> 或 <code>CUBE_PROXY_METRICS_ENABLE=0</code>。排查「为什么没有请求指标」前先确认部署形态。</p>
                     </details>
                 </div>
             </section>

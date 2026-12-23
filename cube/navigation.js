@@ -7,7 +7,7 @@
     var PAGES = [
         { href: "index.html", title: "首页：学习路径与知识地图", short: "首页", group: "开始", icon: "🏠" },
         { href: "intro.html", title: "入门与快速开始", short: "入门", group: "入门", icon: "🚀" },
-        { href: "deploy-basic.html", title: "部署基础：PVM / 裸金属 / 源码 / 多机", short: "部署基础", group: "部署", icon: "🧱" },
+        { href: "deploy-basic.html", title: "部署基础：PVM / 裸金属 / 源码 / 多机 / 混合", short: "部署基础", group: "部署", icon: "🧱" },
         { href: "k8s.html", title: "Kubernetes 部署", short: "Kubernetes", group: "部署", icon: "☸️" },
         { href: "deploy-cloud.html", title: "云上、离线与开发环境", short: "云上与离线", group: "部署", icon: "☁️" },
         { href: "concepts.html", title: "生命周期、Webhook 与 QoS", short: "生命周期与 QoS", group: "核心概念", icon: "♻️" },

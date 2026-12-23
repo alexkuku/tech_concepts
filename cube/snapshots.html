@@ -23,7 +23,7 @@
                 </svg>
                 <span>快照、回滚、克隆与跨机迁移</span>
             </h1>
-            <p class="subtitle">掌握沙箱的时间旅行：从一次检查点派生出无数分支，再把正在运行的 Agent 搬到另一台机器上继续</p>
+            <p class="subtitle">掌握沙箱的时间旅行：从一次检查点派生出无数分支，再把暂停或快照后的 Agent 恢复到另一台机器继续</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
                 <span class="badge badge-outline">第 06 章</span>
@@ -95,11 +95,11 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 06 章</span>
                 <h1>快照、回滚、克隆与跨机迁移</h1>
-                <p>本章讲沙箱「时间旅行」与「搬家」两件事：一是用 Snapshot / Clone / Fork / Rollback 四个原语在时间轴上分叉、回退；二是用 JuiceFS 或 CubeS3lvol 做共享后端，把运行中的沙箱从一台机器迁到另一台。前者对应官方《快照、回滚与克隆》，后者对应《跨机迁移》《JuiceFS 服务配置》《CubeS3lvol 服务配置》四个页面。</p>
+                <p>本章讲沙箱「时间旅行」与「搬家」两件事：一是用 Snapshot / Clone / Fork / Rollback 四个原语在时间轴上分叉、回退；二是用 Cubestor 或 JuiceFS 共享后端，把暂停或快照后的沙箱恢复到另一台机器，并在节点故障时配合 CubeOps 迁移或重建。前者对应官方《快照、回滚与克隆》，后者对应《跨机迁移》《Cubestor 服务配置》《Cubestor 共享后端插件》《JuiceFS 服务配置》五个页面。</p>
                 <div class="page-meta">
-                    <span>📖 预计 40 分钟</span>
+                    <span>📖 预计 45 分钟</span>
                     <span>🎯 难度：进阶</span>
-                    <span>🧩 覆盖 4 个官方页面</span>
+                    <span>🧩 覆盖 5 个官方页面</span>
                 </div>
             </div>
 
@@ -107,13 +107,13 @@
                 <h3>本节导航</h3>
                 <ul>
                     <li><a href="#concepts">1. 概念模型：四个原语</a></li>
-                    <li><a href="#snapshot">2. 快照 Snapshot</a></li>
+                    <li><a href="#snapshot">2. 快照 Snapshot 与 TTL</a></li>
                     <li><a href="#clone">3. 克隆与分叉</a></li>
                     <li><a href="#rollback">4. 回滚 Rollback</a></li>
-                    <li><a href="#cross-node">5. 跨机迁移：条件与架构</a></li>
-                    <li><a href="#juicefs">6. JuiceFS 共享存储部署</a></li>
-                    <li><a href="#s3lvol">7. CubeS3lvol 部署与性能</a></li>
-                    <li><a href="#recovery">8. 恢复决策与生命周期</a></li>
+                    <li><a href="#cross-node">5. 跨机恢复：条件与架构</a></li>
+                    <li><a href="#juicefs">6. JuiceFS 共享后端</a></li>
+                    <li><a href="#cubestor">7. Cubestor 共享存储引擎</a></li>
+                    <li><a href="#recovery">8. 恢复决策、故障迁移与生命周期</a></li>
                     <li><a href="#pitfalls">9. 易错点、记忆卡片与自测</a></li>
                 </ul>
             </div>
@@ -132,7 +132,7 @@
                 </ul>
 
                 <div class="note">
-                    <strong>与 e2b 的差异：</strong>快照、克隆、回滚是 Cube Sandbox 特有能力，e2b SDK 没有对应接口。<code>cubesandbox</code> SDK 兼容 e2b SDK，可直接替换，同时获得这些进阶能力。本文接口需要 <code>cubesandbox&gt;=0.2.0</code>。
+                    <strong>与 e2b 的差异：</strong>快照、克隆、回滚是 Cube Sandbox 特有能力，e2b SDK 没有对应接口。<code>cubesandbox</code> SDK 兼容 e2b SDK，可直接替换，同时获得这些进阶能力。本文接口需要 <code>cubesandbox&gt;=0.2.0</code>；快照 TTL、Volume 挂载保持等行为以 v0.9.0 文档为准。
                 </div>
 
                 <h3>1.2 检查点如何分叉成两条分支</h3>
@@ -271,6 +271,7 @@ restored = Sandbox.create(template=snap.snapshot_id)</code></pre>
                     <li>SDK、CubeAPI、CubeMaster 都需为支持快照有效期的版本。Node SDK：<code>sb.createSnapshot("checkpoint", { ttlSeconds: 3600 })</code>；Go SDK：<code>sb.CreateSnapshot(ctx, "checkpoint", cubesandbox.CreateSnapshotOptions{TTLSeconds: 3600})</code>。</li>
                     <li>过期后<strong>不能</strong>再用该快照创建沙箱或回滚；<strong>已经从它启动的沙箱仍能正常运行</strong>。</li>
                     <li>系统定期清理，需等待运行中的沙箱和其他依赖释放引用后才回收存储，所以过期不代表立即释放磁盘空间。</li>
+                    <li>v0.9.0 保存全量内存快照时会自动跳过未映射页与全零页，减小快照体积并加快保存 / 恢复。</li>
                 </ul>
 
                 <div class="tip">
@@ -430,7 +431,7 @@ forks = src.fork(count=<span class="n">3</span>)
             <!-- ===================== 4. 回滚 ===================== -->
             <section class="concept-section" id="rollback">
                 <h2><span class="section-num">4</span>回滚 Rollback</h2>
-                <p><code>sb.rollback(snapshot_id)</code> 把当前沙箱<strong>原地</strong>恢复到指定快照的状态：文件系统完全还原，<strong>沙箱 ID 不变</strong>，<code>sb</code> 对象可以继续使用。回滚<strong>只支持 full 快照</strong>——对 fs-only 快照回滚会被拒绝（<code>snapshot_filesystem_only_rollback_unsupported</code>）。</p>
+                <p><code>sb.rollback(snapshot_id)</code> 把当前沙箱<strong>原地</strong>恢复到指定快照的状态：文件系统完全还原，<strong>沙箱 ID 不变</strong>，<code>sb</code> 对象可以继续使用。回滚<strong>只支持 full 快照</strong>——对 fs-only 快照回滚会被拒绝（<code>snapshot_filesystem_only_rollback_unsupported</code>）。回滚保留当前外部 Volume 挂载，卷内数据保持最新、不会回滚到快照时刻；如果快照之后新增了挂载卷，回滚返回 <code>409 snapshot_rollback_volume_mounts_changed</code>。</p>
 
                 <div class="code-label">Python · 原地回滚</div>
                 <pre><code>sb = Sandbox.create(template=TEMPLATE_ID)
@@ -478,11 +479,11 @@ new_snap = sb.create_snapshot()
 
             <!-- ===================== 5. 跨机迁移 ===================== -->
             <section class="concept-section" id="cross-node">
-                <h2><span class="section-num">5</span>跨机迁移：条件与架构</h2>
+                <h2><span class="section-num">5</span>跨机恢复：条件与架构</h2>
                 <p>沙箱的跨机迁移，指把正在机器 A 上运行的沙箱迁移到机器 B 上继续运行，并尽可能保留原来的运行状态。价值主要有三个：<strong>资源调度</strong>（宿主资源不足时迁走长时间运行的 Agent，而不必重跑任务）、<strong>宿主机维护</strong>（升级内核、重启或下线前提前迁走）、<strong>负载均衡</strong>（Agent 任务 CPU 使用率动态波动，迁移帮助重新分配资源）。</p>
 
                 <div class="info">
-                    Cube 默认使用的 <code>xfs</code> 后端只在源节点保存 rootfs、memory 和 metadata。<strong>跨机迁移需要使用共享后端</strong>：将源节点上的沙箱暂停或打快照后，把相关数据上传到共享存储，再在目标节点恢复。目前支持两种共享后端：<strong>JuiceFS</strong> 与 <strong>S3（CubeS3lvol）</strong>。
+                    Cube 默认使用的 <code>xfs</code> 后端只在源节点保存 rootfs、内存和 metadata，<strong>不能跨机</strong>。跨机恢复需要使用共享后端：把暂停包或快照写入所有兼容节点都能访问的共享存储，再在目标节点恢复。v0.9.0 支持两种共享后端：<strong>Cubestor</strong>（<code>--backend cubestor</code>，自研，生产推荐）与 <strong>JuiceFS</strong>（<code>--backend jfs</code>）。旧的 CubeS3lvol（<code>--backend s3</code>）已标记废弃，计划在 v1.0.0 移除。
                 </div>
 
                 <h3>5.1 整体架构：源节点 → 共享存储 → 目标节点</h3>
@@ -491,46 +492,49 @@ new_snap = sb.create_snapshot()
                     <div class="arch-layer tight">
                         <div class="arch-box compute">沙箱 running<small>rootfs + memory + metadata</small></div>
                     </div>
-                    <div class="arch-connector">↓ pause() 或 create_snapshot()，export 上传</div>
+                    <div class="arch-connector">↓ pause() 或 create_snapshot()，本地就绪后异步上传</div>
                     <div class="arch-label">共享存储</div>
                     <div class="arch-layer">
-                        <div class="arch-box storage">JuiceFS<small>元数据引擎 + 对象存储</small></div>
-                        <div class="arch-box data">S3 / MinIO<small>CubeS3lvol 发布包</small></div>
+                        <div class="arch-box storage">Cubestor<small>本地层 + JuiceFS 共享层</small></div>
+                        <div class="arch-box data">JuiceFS<small>元数据引擎 + 对象存储</small></div>
                     </div>
-                    <div class="arch-connector strong">↓ remote_status=ready 后可被调度</div>
+                    <div class="arch-connector strong">↓ remote_status=ready 后可被兼容节点调度</div>
                     <div class="arch-label">目标节点（B）</div>
                     <div class="arch-layer tight">
                         <div class="arch-box control">恢复沙箱<small>FromSnap / Resume → running</small></div>
                     </div>
                 </div>
 
-                <h3>5.2 跨机迁移的三个条件</h3>
-                <p>并不是所有沙箱都支持跨机迁移，需要同时满足：</p>
+                <h3>5.2 跨机恢复的前置条件</h3>
+                <p>并不是所有沙箱都支持跨机恢复，需要同时满足：</p>
                 <ol>
-                    <li>沙箱使用<strong>共享后端</strong>的模板/快照创建；</li>
-                    <li>源节点和目的节点 <strong>CPU、kernel、KVM 兼容</strong>；</li>
-                    <li>源节点<strong>不可调度</strong>（离线或被隔离）。</li>
+                    <li>模板 / 快照使用<strong>共享后端</strong>（<code>cubestor</code> 或 <code>jfs</code>）创建，且远程数据已就绪；</li>
+                    <li>源节点与目标节点 <strong>CPU 兼容</strong>，KVM 模块没有可疑污染；未绑定机型时宿主内核版本也必须一致；</li>
+                    <li>源节点<strong>不可调度</strong>（离线、被隔离或已下线），调度器才会考虑其他节点；</li>
+                    <li>没有使用 <code>host-mount</code>；若使用插件卷，目标节点必须已安装对应 driver 并能访问同一后端。</li>
                 </ol>
 
                 <h4>条件一：用共享后端创建模板</h4>
-                <p>用 <code>cubemastercli</code> 或 SDK API 默认创建的模板使用 <code>xfs</code> 后端，不支持跨机迁移。要支持跨机，需主动声明 <code>--backend jfs|s3</code>。</p>
+                <p>用 <code>cubemastercli</code> 或 SDK API 默认创建的模板使用 <code>xfs</code> 后端，不支持跨机。要支持跨机，需主动声明 <code>--backend cubestor|jfs</code>。</p>
 
-                <div class="code-label">Shell · 创建 JuiceFS 模板</div>
-                <pre><code><span class="c"># 创建 juicefs 模板</span>
-cubemastercli tpl create-from-image \
+                <div class="code-label">Shell · 创建 Cubestor 模板</div>
+                <pre><code>cubemastercli tpl create-from-image \
   --image &lt;img&gt; \
   --writable-layer-size 4Gi \
   --expose-port 49983 \
   --probe 49983 \
   --probe-path /health \
-  --backend jfs</code></pre>
+  --backend cubestor</code></pre>
 
-                <div class="danger">
-                    <strong>不可转换：</strong>已创建的模板不支持在已有的 <code>xfs</code>、<code>jfs</code> 和 <code>s3</code> 产物之间转换。选错后端只能重建模板。
+                <div class="tip">
+                    <strong>已有模板可以转换：</strong>模板或快照创建后不能原地修改 backend，但可以转换成新的共享后端副本，原名称与别名保留：<br>
+                    <code>cubemastercli tpl convert --template-id &lt;id-or-alias&gt; --backend cubestor</code><br>
+                    <code>cubemastercli snapshot convert --snapshot-id &lt;id-or-name&gt; --backend cubestor</code><br>
+                    旧 <code>backend=s3</code> 的数据不能原地迁移，需要用 Cubestor / JuiceFS 重建；v1.0.0 将不再支持旧 S3lvol。
                 </div>
 
-                <h4>条件二：CPU / kernel 兼容</h4>
-                <p>为保证跨机后沙箱能正常恢复，源节点与目的节点 CPU、kernel 需兼容。查看整个集群的兼容类别：</p>
+                <h4>条件二：CPU / 内核兼容与机型</h4>
+                <p>为保证跨机后沙箱能正常恢复，源节点与目标节点需要 CPU 兼容。查看整个集群的兼容分组：</p>
 
                 <div class="code-label">Shell · 按门禁给节点分组</div>
                 <pre><code>$ cubeopscli node groups
@@ -543,40 +547,40 @@ type-2   AMD            AMD EPYC 7B13 ...     2      node-4,node-5</code></pre>
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>字段</th><th>含义</th><th>当前门禁</th></tr>
+                            <tr><th>字段</th><th>含义</th><th>门禁规则</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><code>cpuid_hash</code></td><td>CPU 身份与特性哈希</td><td>相等匹配</td></tr>
-                            <tr><td><code>host_kernel_release</code></td><td><code>uname -r</code></td><td>相等匹配</td></tr>
+                            <tr><td><code>cpuid_hash</code></td><td>CPU 身份与特性哈希</td><td>必须相等；绑定机型也不能豁免</td></tr>
+                            <tr><td><code>host_kernel_release</code></td><td><code>uname -r</code></td><td>未绑定机型时必须相等；绑定同一机型后豁免小版本差异</td></tr>
                             <tr><td><code>kvm_module_taint</code></td><td>强制、树外或未签名 KVM 模块标记</td><td>目标侧非空则拒绝</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <p>默认两个相等门禁同时生效。CPU 相同、只是宿主内核小版本不同的机器，可以通过绑定「机型」豁免内核门禁。</p>
+                <p>CPU 相同、只是宿主内核小版本不同的机器，可以整组绑定到同一个 <code>machine-type</code> 来豁免内核门禁；未绑定节点即使 CPU、内核一致也会被排除在机型恢复之外。</p>
 
-                <h4>条件三：源节点不可调度</h4>
-                <p>由于跨机需要把共享数据上传到目标节点，第一次在非本机节点恢复的性能较差，因此在源节点可用时调度器<strong>始终优先调度源节点</strong>。优先级为：</p>
-
+                <h4>条件三：远程数据就绪与源节点不可调度</h4>
                 <div class="flow-diagram">
-                    <div class="flow-step"><b>① 源节点健康且可调度</b>：在源节点恢复（最快，无需跨机）</div>
-                    <div class="flow-arrow">↓ 源节点不可用</div>
-                    <div class="flow-step"><b>② 源节点离线或被隔离</b>：检查共享数据和主机兼容性</div>
-                    <div class="flow-arrow">↓ 条件满足</div>
-                    <div class="flow-step"><b>③ 选择兼容节点恢复</b>；否则返回错误</div>
+                    <div class="flow-step"><b>① pause / snapshot 返回</b>：本机数据已就绪，可立即在源节点恢复或创建；后台异步上传共享层。</div>
+                    <div class="flow-arrow">↓ 等待 remote_status = ready</div>
+                    <div class="flow-step"><b>② 源节点健康且可调度</b>：调度器始终优先在源节点恢复（最快）。</div>
+                    <div class="flow-arrow">↓ 源节点离线 / 被隔离 / 已下线</div>
+                    <div class="flow-step"><b>③ 检查共享数据与主机兼容性</b>：满足则选兼容节点恢复，否则报错。</div>
                 </div>
+                <p>SDK 可用 <code>wait_snapshot_remote_ready</code> / <code>wait_pause_remote_ready</code> 等待异步上传；HTTP 查询看快照的 <code>remoteStatus</code> 或沙箱的 <code>pauseRemoteStatus</code>，值为 <code>ready</code> 表示可跨机。上传未完成时，非本机启动或恢复会直接失败。</p>
 
                 <div class="warning">
                     <strong>外部存储也会限制调度：</strong>
                     <ul>
-                        <li><strong>host-mount</strong>：若沙箱挂载了宿主机目录，则<strong>无法跨机迁移</strong>，因为无法保证挂载的目录在目标节点也能访问。从 fs-only 快照创建的沙箱不记录挂载，需在创建时重新声明，按普通新建沙箱调度。</li>
+                        <li><strong>host-mount</strong>：挂载宿主机目录的沙箱<strong>无法跨机恢复，也不能 evacuate</strong>；从 fs-only 快照创建的沙箱不记录挂载，需在创建时重新声明，按普通新建沙箱调度。</li>
                         <li><strong>Plugin Volume</strong>：沙箱<strong>可以跨机</strong>，但需保证目标节点也安装了对应 driver 并能访问后端。Cube 不会自动检查目标节点的 Volume 状态与可用性，需运维侧自行保证。</li>
+                        <li><strong>旧 S3 后端</strong>：<code>--backend s3</code> 已废弃，旧 s3 模板、快照、暂停沙箱不能恢复，也不支持 <code>tpl convert</code> 原地转换；需要用 Cubestor / JuiceFS 重建。</li>
                     </ul>
                 </div>
             </section>
 
             <!-- ===================== 6. JuiceFS ===================== -->
             <section class="concept-section" id="juicefs">
-                <h2><span class="section-num">6</span>JuiceFS 共享存储部署</h2>
+                <h2><span class="section-num">6</span>JuiceFS 共享后端</h2>
                 <p><a href="https://juicefs.com/docs/zh/community/introduction/" target="_blank" rel="noopener">JuiceFS</a> 是开源、POSIX 兼容的分布式文件系统，采用数据与元数据分离的设计：数据存储在对象存储，元数据存储在元数据存储，支持 Redis、MySQL、TiKV 等元数据存储和 MinIO、S3、COS 等对象存储。CubeSandbox 借助 JuiceFS 实现跨机存储方案。</p>
 
                 <div class="warning">
@@ -694,7 +698,7 @@ kubectl exec -n cube-system daemonset/cube-juicefs -c juicefs -- \
 
 kubectl exec -n cube-system daemonset/cube-node -c cubelet -- \
   findmnt -T /data/cubelet/storage/jfs</code></pre>
-                <p>两次检查都必须显示 <code>fuse.juicefs</code>。之后创建模板时指定 <code>--backend jfs</code>；<strong>已有 XFS 模板不会自动转换为 JFS</strong>。</p>
+                <p>两次检查都必须显示 <code>fuse.juicefs</code>。之后创建模板时指定 <code>--backend jfs</code>；已有 XFS 模板不会自动转换，但可以用 <code>cubemastercli tpl convert --backend jfs</code> 生成共享后端副本，原模板继续保留。</p>
 
                 <h4>K8s 更换存储</h4>
                 <p>Chart 默认创建独立的 JuiceFS Redis，并使用 Chart MinIO 中的 <code>cube-jfs</code> bucket。外部 Redis 和外部对象存储可以单独替换。</p>
@@ -728,6 +732,7 @@ kubectl exec -n cube-system daemonset/cube-node -c cubelet -- \
                     <li>回到控制节点执行 <code>check.sh</code>，确认新会话出现。</li>
                 </ol>
                 <div class="note">控制节点只需在初始化时执行一次 <code>init.sh</code>，<strong>后续新增节点不需要再次执行</strong>。</div>
+                <div class="info"><strong>与 Cubestor 的关系：</strong>Cubestor 的共享层本身也基于 JuiceFS。若同一集群两者并存，不要让 Cubestor 与独立 JuiceFS 客户端共用同一个 <code>CUBE_CUBESTOR_META_URL</code> / <code>CUBE_JFS_META_URL</code>、元数据库、桶 / 前缀或宿主机目录。新部署优先使用 Cubestor（见第 7 节），独立 JuiceFS 更适合已有 NAS / 完整 POSIX 共享基线的场景。</div>
 
                 <h4>删除节点</h4>
                 <p>先隔离节点并清空沙箱，然后在待删除节点卸载，再在控制节点删除记录：</p>
@@ -809,225 +814,225 @@ cubeopscli node delete &lt;node-id&gt;</code></pre>
                 </div>
             </section>
 
-            <!-- ===================== 7. CubeS3lvol ===================== -->
-            <section class="concept-section" id="s3lvol">
-                <h2><span class="section-num">7</span>CubeS3lvol 部署与性能</h2>
-                <p><code>backend=s3</code> 通过 CubeS3lvol 将暂停包和快照发布到共享 S3。跨机调度与 CPU/kernel 条件同第 5 节。</p>
+            <!-- ===================== 7. Cubestor ===================== -->
+            <section class="concept-section" id="cubestor">
+                <h2><span class="section-num">7</span>Cubestor 共享存储引擎</h2>
+                <p><code>Cubestor</code> 是 v0.9.0 引入的自研跨机存储后端：沙箱运行期间，稳态读写留在宿主机本地盘；远端基线数据按需拉取并缓存到本地，共享存储不进入常规 IO 路径。跨节点暂停恢复、快照和故障迁移通过<strong>写时复制 CoW + 块级增量同步</strong>完成。它使用紧凑块映射替代稀疏文件，降低共享存储与对象存储的空间占用。</p>
 
-                <div class="warning"><strong>部署范围：</strong>CubeS3lvol 在 one-click 和 Kubernetes 上都<strong>默认关闭</strong>，需要显式启用。</div>
+                <div class="warning"><strong>Preview 阶段：</strong>官方将 Cubestor 跨机存储标记为 Preview，配置项、部署脚本和插件接口后续可能调整。生产环境请使用外部高可用元数据引擎与对象存储，并先在测试环境验证。</div>
 
-                <h3>7.1 配置后端 S3 服务</h3>
-                <p>Cube 安装时默认安装 MinIO 作为 S3 服务，方便开箱体验；若要接入自己的 S3，按 CubeS3lvol 文档配置即可。</p>
+                <h3>7.1 架构：本地层 + 共享层</h3>
+                <div class="arch-diagram">
+                    <div class="arch-label">计算节点</div>
+                    <div class="arch-layer">
+                        <div class="arch-box compute">沙箱 / Cubelet</div>
+                        <div class="arch-box storage">local 层<small>/data/cubelet/storage/cubestor/local</small></div>
+                        <div class="arch-box data">本地读缓存<small>/data/cubelet/cubestor-jfs-cache</small></div>
+                    </div>
+                    <div class="arch-connector strong">↓ nvme / nbd / ublk 前端 · CoW + 块级增量</div>
+                    <div class="arch-layer">
+                        <div class="arch-box storage wide">cubestord<small>存储协议 / 卷后端 / 共享存储层可分别扩展</small></div>
+                    </div>
+                    <div class="arch-connector strong">↓ share 层（JuiceFS 挂载）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box data">元数据引擎<small>Redis / MySQL / PostgreSQL / TiKV</small></div>
+                        <div class="arch-box primary">对象存储<small>S3 / COS / MinIO</small></div>
+                    </div>
+                </div>
 
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>层 / 目录</th><th>作用</th><th>关键点</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>local</code> 层</td><td>沙箱运行时写入与热数据读取，接近本地盘性能</td><td>同时作为远端存储的本地缓存；容量回收主要取决于此目录</td></tr>
+                            <tr><td><code>share</code> 层</td><td>通过 JuiceFS 提供模板 / 快照的跨节点共享基线</td><td>所有节点必须挂载同一元数据引擎与对象存储</td></tr>
+                            <tr><td><code>local/</code></td><td><code>/data/cubelet/storage/cubestor/local/</code></td><td>存放 <code>tpl-xxx-rootfs</code> / <code>memory</code> 等本地可写层</td></tr>
+                            <tr><td><code>share/</code></td><td><code>/data/cubelet/storage/cubestor/share/</code></td><td>JuiceFS 共享层挂载点</td></tr>
+                            <tr><td>读缓存</td><td><code>/data/cubelet/cubestor-jfs-cache/</code></td><td>默认上限 100 GiB（<code>102400</code> MB），按需增长，不是预留空间</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>7.2 关键参数与默认值</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>参数</th><th>默认 / 取值</th><th>说明</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>CUBE_CUBESTOR_LOCAL_DIR</code></td><td><code>/data/cubelet/storage/cubestor/local</code></td><td>本地读写层</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_SHARE_DIR</code></td><td><code>/data/cubelet/storage/cubestor/share</code></td><td>JuiceFS 共享层挂载点</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_CACHE_DIR</code></td><td><code>/data/cubelet/cubestor-jfs-cache</code></td><td>JuiceFS 读缓存目录</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_CACHE_SIZE_MB</code></td><td><code>102400</code></td><td>读缓存上限，100 GiB</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_LOCAL_QUOTA</code></td><td><code>1024G</code></td><td>本地层 XFS 目录硬上限；<code>0</code> 关闭</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_RECLAIM_LOW</code> / <code>HIGH</code></td><td><code>10G</code> / <code>100G</code></td><td>剩余空间低水位开始二级回收，恢复到高水位停止</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_RECLAIM_INTERVAL</code></td><td><code>60</code> 秒</td><td>回收巡检周期，必须大于 0</td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_FRONTEND</code></td><td><code>nvme</code></td><td>可选 <code>nvme</code> / <code>nbd</code> / <code>ublk</code></td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_SYNC_IOPS</code> / <code>SYNC_BANDWIDTH</code></td><td>不限</td><td>限制快照上传 IOPS / 带宽，如 <code>200M</code></td></tr>
+                            <tr><td><code>CUBE_CUBESTOR_COMMAND_TIMEOUT_MS</code> / <code>SYNC_TIMEOUT_MS</code></td><td><code>30000</code> / <code>300000</code></td><td>Cubelet 调用 <code>cubestorcli</code> 元数据命令 / 上传共享层超时</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="danger"><strong>不要启用 JuiceFS writeback。</strong><code>CUBE_CUBESTOR_MOUNT_OPTS</code> 中的 <code>--writeback</code> 必须保持关闭，否则 Cubestor 会拒绝启动并报 <code>Cubestor requires JuiceFS writeback disabled</code>。只有当数据真正落到对象存储后才标记可跨机恢复。</div>
+
+                <h3>7.3 前端模式：nvme / ublk / nbd</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>前端</th><th>内核依赖</th><th>重启行为</th><th>建议</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>nvme</code>（默认）</td><td><code>nvme-tcp</code></td><td><code>cubestord</code> 重启后内核自动重连，沙箱不中断</td><td>生产推荐</td></tr>
+                            <tr><td><code>ublk</code></td><td><code>ublk_drv</code>、io_uring、USER_RECOVERY；内核 ≥6.6</td><td>可恢复；<code>cubestord</code> 需 <code>CAP_SYS_ADMIN</code> 并挂载宿主机 <code>/dev</code></td><td>新内核环境可选</td></tr>
+                            <tr><td><code>nbd</code></td><td><code>nbd</code> 模块</td><td>重启会断开活跃连接、中断运行沙箱，且不会自动重连</td><td>升级前必须隔离并驱逐沙箱</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>7.4 启用与部署</h3>
                 <h4>one-click</h4>
-                <div class="code-label">Shell · 启用（使用内置 MinIO 可直接复用凭证）</div>
-                <pre><code>ONE_CLICK_ENABLE_S3LVOL=1
-CUBE_S3LVOL_BUCKET=cube-s3lvol</code></pre>
-                <p>外部对象存储还需设置 <code>CUBE_S3_ENDPOINT</code>、<code>CUBE_S3_ACCESS_KEY_ID</code>、<code>CUBE_S3_SECRET_ACCESS_KEY</code> 和 <code>CUBE_S3_REGION</code>。MinIO 等 path-style 服务设置 <code>CUBE_S3LVOL_PATH_STYLE=true</code>。安装程序会生成 <code>/data/cubelet/s3.cfg</code>、创建 WAL，并启用 <code>cube-sandbox-s3lvol.service</code>。</p>
-
-                <h4>Kubernetes（Helm）</h4>
-                <div class="code-label">YAML · 最小启用</div>
-                <pre><code>cubeS3lvol:
-  enabled: <span class="k">true</span>
-  <span class="c"># 可选：覆盖 endpoint / 密钥。桶必须与 cube-volumes 分开。</span>
-  <span class="c"># s3:</span>
-  <span class="c">#   endpoint: https://s3.example.com</span>
-  <span class="c">#   accessKeyId: ...</span>
-  <span class="c">#   secretAccessKey: ...</span>
-  <span class="c">#   bucket: cube-s3lvol</span></code></pre>
-                <p>sidecar 复用 chart 内置 MinIO（或已配置的 <code>volumeS3</code>）的 endpoint 与凭证，写入独立的 <code>cube-s3lvol</code> 桶——<strong>始终与 S3 volume 插件的 <code>cube-volumes</code> 桶分开</strong>。通常只需额外设置两种情况：外部 S3 端点为 path-style 时设 <code>cubeS3lvol.s3.pathStyle: true</code>；CPU 核做了隔离时设 <code>cubeS3lvol.cpuMask</code>（默认绑本进程 <code>Cpus_allowed_list</code> 里的最后两核）。</p>
-                <div class="danger">
-                    <strong>会重建 Big Pod：</strong>开启该开关会重建计算节点的 Big Pod，请在维护窗口操作，最好在创建任何沙箱之前开启。身份来自完整 Kubernetes 节点名，哈希成 <code>rcow-&lt;8hex&gt;</code>；Pod 重建仍是同一台机器。<code>cubeS3lvol.lvsName</code> 会给集群里每个节点钉同一个名字——<strong>多节点不要设</strong>。
-                </div>
-                <p>首次启动时若 WAL 文件不存在会创建稀疏文件；<code>journalMB</code> / <code>walMB</code> / <code>cacheMB</code> 只在文件出现之前生效。开启 sidecar 后，Big Pod 的 <code>terminationGracePeriodSeconds</code> 会提高到至少 180s，以便 <code>rcow_stop</code> 完成 disconnect 与 unload。</p>
-
-                <h3>7.2 每台节点的存储需求（重点是 WAL）</h3>
-                <div class="stat-grid">
-                    <div class="stat"><div class="stat-value">2 核</div><div class="stat-label">每节点 CPU</div></div>
-                    <div class="stat"><div class="stat-value">23 GiB</div><div class="stat-label">每节点内存</div></div>
-                    <div class="stat"><div class="stat-value">512 GiB</div><div class="stat-label">WAL 镜像逻辑大小（稀疏）</div></div>
-                    <div class="stat"><div class="stat-value">AVX2</div><div class="stat-label">x86_64 节点要求（Haswell）</div></div>
-                </div>
-                <p>其中包含默认 1 GiB 整对象 RAM cache（<code>RCOW_CACHE_HOT_BUFS=1024</code>）和默认 4 GiB 的 <code>/dev/shm</code> 写回环；cache 设为 <code>0</code> 可只使用磁盘 cache。</p>
-
-                <div class="info">
-                    快照对象存放在共享 S3 上，但<strong>每台运行 s3lvol 的节点还需要一块本地 WAL 镜像盘</strong>。没有这块盘的节点既无法制作快照，也无法恢复快照。已确认、尚未进入 S3 的写在 <code>/dev/shm</code> 写回环里，不在磁盘 WAL 中；节点重启会丢掉还没进入 S3 的记录。
-                </div>
-
-                <h4>WAL 镜像盘</h4>
                 <ul>
-                    <li>路径：<code>/data/cubelet/rcow/wal_bdev.img</code></li>
-                    <li>逻辑大小：默认 <strong>512 GiB</strong>，由 one-click <code>install.sh</code> 或 Helm sidecar 入口在首次启动时以<strong>稀疏文件</strong>方式创建</li>
-                    <li>只创建一次：journal / WAL / cache 三段的划分在创建时就固定，之后无法调整（只能重新创建镜像）</li>
+                    <li><strong>全新安装默认开启</strong>；从 v0.8 及更早版本升级默认关闭，需要显式启用。</li>
+                    <li>控制节点与每台计算节点设置 <code>ONE_CLICK_ENABLE_CUBESTOR=1</code>；控制节点先执行一次 <code>init.sh</code>，再执行 <code>mount.sh</code>；计算节点执行 <code>mount.sh</code>。</li>
+                    <li>验证：控制节点执行 <code>check.sh</code>，应看到 JuiceFS 卷及多个 active client。</li>
+                    <li>全局配置在 <code>/usr/local/services/cubetoolbox/.one-click.env</code>，修改后重启 <code>cube-sandbox-cubestor</code> 与 <code>cube-sandbox-cubelet</code>。</li>
+                    <li>创建模板时指定 <code>--backend cubestor</code>。</li>
+                </ul>
+                <h4>Kubernetes</h4>
+                <ul>
+                    <li>新版 Helm 默认开启；旧集群若需保持关闭，显式设置 <code>cubeCubestor.enabled: false</code>。</li>
+                    <li>默认创建格式化 Job、专用元数据 Redis、逐节点 <code>cube-cubestor</code> 与 <code>cube-node</code>。</li>
+                    <li>外部对象存储：创建 Secret <code>cube-cubestor-object</code>，配置 <code>cubeCubestor.storage.type: s3</code>、<code>bucket</code>、<code>existingSecret</code>。</li>
+                    <li>外部元数据：创建 Secret <code>cube-cubestor-meta</code>，配置 <code>cubeCubestor.metadata.url</code>、<code>existingSecret</code>；轮换 Secret 后更新 <code>secretRevision</code>。</li>
+                    <li><code>cubeCubestor.localQuota</code> 默认 <code>"1024G"</code>；要求 <code>/data/cubelet</code> 所在 XFS 开启 <code>prjquota</code>，未挂载时自动跳过配额并告警。</li>
+                    <li>验证共享层：<code>findmnt</code> 应显示 <code>fuse.juicefs</code>；也可用 <code>cubestorcli devices</code> 检查。</li>
                 </ul>
 
+                <h3>7.5 运维、回收与排障</h3>
                 <div class="table-wrap">
                     <table>
-                        <thead>
-                            <tr><th>区域</th><th>默认大小</th><th>作用</th></tr>
-                        </thead>
+                        <thead><tr><th>现象</th><th>排查 / 处理</th></tr></thead>
                         <tbody>
-                            <tr><td>Journal</td><td>1024 MiB</td><td>在途写操作记录，挂载 lvstore 时回放</td></tr>
-                            <tr><td>WAL</td><td>32768 MiB（32 GiB）</td><td>磁盘上的区域，用于回放 0.7.2/0.7.3 写下的记录；新的、尚未进入 S3 的已确认写在 <code>/dev/shm</code> 写回环里</td></tr>
-                            <tr><td>Chunk cache</td><td>490496 MiB（≈479 GiB）</td><td>最近写入 chunk 的本地缓存</td></tr>
+                            <tr><td>写入报 <code>EDQUOT</code> 或 <code>No space left on device</code> 但磁盘仍有空间</td><td>多半是命中 <code>localQuota</code>，不是磁盘容量；检查 XFS <code>prjquota</code>，调大配额或执行 <code>cubestorcli reclaim --level 2</code></td></tr>
+                            <tr><td><code>remote_status</code> 长时间 <code>inprogress</code></td><td>检查 <code>cubestor publish</code>、共享层挂载、对象存储连通性与同步限速</td></tr>
+                            <tr><td>远端模板 / 快照只有 2 MiB</td><td>通常是本地 overlay 未成功发布；检查 <code>cubestorcli sync</code> 与 <code>remote_status</code></td></tr>
+                            <tr><td>服务启动失败</td><td>常见原因：缺内核模块、误开 writeback、JuiceFS 挂载失败、共享目录被占用或挂载点被覆盖；运行 <code>check.sh dep</code></td></tr>
+                            <tr><td>回收一直达不到高水位</td><td>本轮停止，等待下一轮巡检；检查缓存盘空间与回收水位配置</td></tr>
+                            <tr><td><code>EMFILE</code></td><td>提高 <code>RLIMIT_NOFILE</code>，生产建议不低于 <code>524288</code></td></tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="tip">镜像是<strong>稀疏文件</strong>：预留 512 GiB 逻辑空间并不会立即占用 512 GiB 物理磁盘。物理占用按实际写入增长，容量规划应围绕写入工作集，而非逻辑大小。</div>
+                <div class="tip"><strong>新增 / 下线节点：</strong>新增节点不要重复执行 <code>init.sh</code>，执行一次 <code>enable.sh</code> 即可；下线节点先隔离并清空沙箱，执行 <code>mount.sh unmount</code>（不会删除本地或共享层数据），再 <code>cubeopscli node delete</code>。</div>
 
-                <h4>集群规划</h4>
-                <ul>
-                    <li><strong>每台可能参与跨机恢复的节点都要在本地磁盘准备自己的 WAL 镜像</strong>——包括运行沙箱的计算节点，以及运行 s3lvol 的控制节点。</li>
-                    <li>三段大小在安装时通过 <code>RCOW_JOURNAL_MB</code> / <code>RCOW_WAL_MB</code> / <code>RCOW_CACHE_MB</code>（一键安装）、chart 的 <code>cubeS3lvol.journalMB</code> / <code>walMB</code> / <code>cacheMB</code>（Helm）或 CubeS3lvol 运行时环境配置设置。调整只在<strong>首次启动前</strong>有意义——镜像一旦创建，布局即固定。</li>
-                    <li>镜像不长期保存快照数据：它只是写缓冲加缓存，持久副本在 S3。</li>
-                </ul>
-
-                <h3>7.3 基准性能</h3>
-                <p>单位 <strong>ms</strong>。表中 <strong>avg</strong> / <strong>p95</strong> 是<strong>单实例</strong>从发起到进入 <code>running</code> 的耗时，不是整批 wall 再除以并发。测于 2026-09-21，S3 对象存储为安装默认的集群内 <strong>MinIO</strong>（path-style）。结果随硬件、镜像和脏页负载变化，只适合同集群上 xfs 与 s3 的对照，不是 SLA。</p>
-
-                <div class="table-wrap">
-                    <table class="table-compact">
-                        <thead>
-                            <tr><th>测试环境项</th><th>值</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>OS / 内核</td><td>TencentOS Server 4.4 / <code>6.6.69-opencloudos9.cubesandbox.pvm.host</code></td></tr>
-                            <tr><td>CPU / 内存</td><td>AMD EPYC 9K65，16 vCPU，1 thread/core / 30 GiB</td></tr>
-                            <tr><td>磁盘</td><td>系统盘、数据盘各约 1 TB，腾讯云 <code>CLOUD_SSD</code>；<code>/</code> 为 XFS，<code>/data</code> 为 ext4</td></tr>
-                            <tr><td>沙箱规格</td><td>2 vCPU（2000 millicores）/ 2048 MiB 内存 / 可写层 4Gi / Probe 49983 <code>/health</code></td></tr>
-                            <tr><td>后端</td><td><code>xfs</code> 与 <code>s3</code>（S3 对象存储为 MinIO）</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <h4>冷启动（从模板创建）</h4>
-                <div class="table-wrap">
-                    <table class="table-compact">
-                        <thead>
-                            <tr><th>并发</th><th>xfs avg</th><th>xfs p95</th><th>s3 avg</th><th>s3 p95</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>1</td><td>56.1</td><td>64.2</td><td>242.9</td><td>270.9</td></tr>
-                            <tr><td>5</td><td>68.0</td><td>79.6</td><td>663.8</td><td>839.6</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <h4>快照 / 暂停 / 恢复</h4>
-                <div class="table-wrap">
-                    <table class="table-compact">
-                        <thead>
-                            <tr><th>操作</th><th>xfs avg</th><th>xfs p95</th><th>s3 本地 avg</th><th>s3 本地 p95</th><th>s3 跨机 avg</th><th>s3 跨机 p95</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>制作快照</td><td>97.0</td><td>118.9</td><td>2242.2</td><td>2365.7</td><td>N/A</td><td>N/A</td></tr>
-                            <tr><td>快照共享（推送至共享 S3）</td><td>N/A</td><td>N/A</td><td>4336.4</td><td>6267.5</td><td>N/A</td><td>N/A</td></tr>
-                            <tr><td>暂停（1 并发）</td><td>106.2</td><td>122.7</td><td>2509.9</td><td>2709.3</td><td>N/A</td><td>N/A</td></tr>
-                            <tr><td>暂停（5 并发）</td><td>152.7</td><td>170.4</td><td>3415.8</td><td>4154.5</td><td>N/A</td><td>N/A</td></tr>
-                            <tr><td>暂停共享（推送至共享 S3）</td><td>N/A</td><td>N/A</td><td>5318.8</td><td>5763.4</td><td>N/A</td><td>N/A</td></tr>
-                            <tr><td>恢复（1 并发）</td><td>153.6</td><td>171.3</td><td>410.8</td><td>448.4</td><td>836.2</td><td>920.8</td></tr>
-                            <tr><td>恢复（5 并发）</td><td>403.3</td><td>474.6</td><td>1755.4</td><td>2033.7</td><td>3191.3</td><td>3837.2</td></tr>
-                            <tr><td>快照创建（1 并发）</td><td>63.2</td><td>75.4</td><td>253.7</td><td>301.0</td><td>729.6</td><td>788.5</td></tr>
-                            <tr><td>快照创建（5 并发）</td><td>93.4</td><td>118.5</td><td>706.9</td><td>887.3</td><td>3194.4</td><td>3912.3</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p>跨机的<strong>恢复 / 从快照创建</strong>是 <strong>warm dest</strong>：计时前目标节点已有该模板 guest 基础镜像（约 1 GiB）和内核旁路文件（约 50 MiB）。共享行是源端 export 到 <code>remote=ready</code>（声明约 210 MiB）；dest GET 只是发起到 <code>running</code> 之间打 MinIO 的字节，不是把整包下完（约 10–20 MiB）。guest 在 <code>running</code> 之后还可能继续按页拉取（不计时），总传输更大。</p>
-
-                <h3>7.4 已知问题</h3>
-                <ol>
-                    <li><strong>S3 快照对象由 S3lvol 异步删除，被引用的快照会拒绝删除。</strong>删除接口返回时，对象不一定已从 S3 消失。被引用时 CubeS3lvol 以 <code>EBUSY</code> 拒绝（export 仍在发布、有 live lease、lease miss 还不到 source grace 约 60 秒、本地 esnap clone 仍在读、存在多个 clone、正在 decouple）。此时会记录 <strong>pending-delete 标记</strong>（按 lvstore uuid + lvol uuid 记录，不按名字，避免同名快照被误删），可通过 <code>rcow_get_lvstores</code> 的 <code>delete_pending</code> 字段查看，<code>deletable</code> 表示当前是否可删。之后约 60 秒一次的 poller 会在阻塞消失后自动完成删除；poller 能自行完成的阻塞会返回成功并带 <code>deferred: true</code>。</li>
-                    <li><strong>DB / FS 结构相较 0.7.0 之前版本变化较大，老数据适配仅覆盖 0.6.0。</strong>新版本会对老版本数据结构做适配，但适配测试只覆盖到 0.6.0；遇到未覆盖、适配失败的环境，需要手动清理老的 snapshot 文件与对应 DB 数据。</li>
-                    <li><strong>跨机 Resume 或从快照创建的沙箱，短时间内无法再次 Pause 或制作快照。</strong>需要等待的时间取决于 snapshot 文件大小，下个版本会修复。</li>
-                </ol>
-
-                <div class="code-label">Shell · 查看与重试被拒的删除（在 CubeS3lvol 目录下）</div>
-                <pre><code><span class="c"># 查看 DEL / PEND 两列</span>
-test/tools/s3lvol_rpc.py --ls
-
-<span class="c"># 重试所有已标记且当前可删的快照</span>
-test/tools/s3lvol_rpc.py --retry-pending</code></pre>
-
-                <h3>7.5 JuiceFS 与 S3 后端对比</h3>
+                <h3>7.6 三种后端怎么选</h3>
                 <div class="table-wrap">
                     <table>
-                        <thead>
-                            <tr><th>维度</th><th>JuiceFS（<code>--backend jfs</code>）</th><th>S3 / CubeS3lvol（<code>--backend s3</code>）</th></tr>
-                        </thead>
+                        <thead><tr><th>维度</th><th><code>xfs</code>（默认单机）</th><th><code>cubestor</code></th><th><code>jfs</code>（JuiceFS）</th></tr></thead>
                         <tbody>
-                            <tr><td>共享存储</td><td>JuiceFS（元数据引擎 + 对象存储，POSIX 兼容）</td><td>共享 S3 / MinIO 对象桶</td></tr>
-                            <tr><td>默认启用</td><td>one-click 默认不启用</td><td>one-click 与 K8s 默认关闭</td></tr>
-                            <tr><td>前置条件</td><td>所有节点 FUSE；访问同一元数据引擎与对象存储</td><td>每节点本地 WAL 镜像盘；x86_64 需 AVX2</td></tr>
-                            <tr><td>每节点额外资源</td><td>缓存盘（建议 NVMe/SSD，100 GiB 上限）</td><td>约 2 核 + 23 GiB + 512 GiB 稀疏 WAL</td></tr>
-                            <tr><td>冷启动（c=1 avg）</td><td>源文档未给出（见官方性能博客）</td><td>242.9 ms（xfs 对照 56.1 ms）</td></tr>
-                            <tr><td>制作快照（avg）</td><td>源文档未给出</td><td>2242.2 ms（另加共享 4336.4 ms）</td></tr>
-                            <tr><td>成熟度</td><td>Preview 预览阶段</td><td>保留原有部署/性能/排障说明</td></tr>
-                            <tr><td>适用</td><td>快速试用、需要 POSIX 语义</td><td>生产、对象存储原生</td></tr>
+                            <tr><td>跨机暂停 / 恢复 / FromSnap</td><td><span class="cross">不支持</span></td><td><span class="check">支持（Preview）</span></td><td><span class="check">支持（Preview）</span></td></tr>
+                            <tr><td>运行态 IO 路径</td><td>本地盘</td><td>本地盘；共享层按需拉取并缓存</td><td>直接走 JuiceFS FUSE</td></tr>
+                            <tr><td>跨机同步</td><td>—</td><td>CoW + 块级增量，紧凑块映射</td><td>整包落共享文件系统</td></tr>
+                            <tr><td>额外依赖</td><td>无</td><td>FUSE、元数据引擎、对象存储；每节点本地配额与缓存盘</td><td>FUSE、元数据引擎、对象存储</td></tr>
+                            <tr><td>适用</td><td>单机、开发、无需迁移</td><td>生产跨机恢复、故障迁移</td><td>需要完整 POSIX 语义的共享基线</td></tr>
                         </tbody>
                     </table>
                 </div>
+                <div class="danger"><strong>CubeS3lvol（<code>backend=s3</code>）已废弃。</strong>v0.9.0 仍兼容但计划在 v1.0.0 移除。已有 <code>xfs</code> / <code>jfs</code> / <code>cubestor</code> 模板可用 <code>tpl convert</code> / <code>snapshot convert</code> 生成新的 Cubestor 副本；但旧 <code>backend=s3</code> 的数据不能原地迁移，也不能 convert，需要用 Cubestor / JuiceFS 重建。不要在新集群继续选择 <code>--backend s3</code>。</div>
             </section>
 
             <!-- ===================== 8. 恢复决策与生命周期 ===================== -->
             <section class="concept-section" id="recovery">
-                <h2><span class="section-num">8</span>恢复决策与生命周期</h2>
-                <p>恢复一个沙箱时，第一判断永远是「源节点还能不能用」——能用就在源节点本地恢复，不能用才走跨机。</p>
+                <h2><span class="section-num">8</span>恢复决策、故障迁移与生命周期</h2>
+                <p>恢复一个沙箱时，第一判断永远是「源节点还能不能用」——能用就在源节点本地恢复，不能用才走共享存储跨机恢复；节点永久损坏时，再走 CubeOps 的故障下线与重建流程。</p>
 
                 <h3>8.1 本地恢复 vs 跨机恢复</h3>
                 <div class="decision">
                     <div class="decision-card">
                         <span class="badge badge-success">本地恢复</span>
                         <h4>源节点健康且可调度</h4>
-                        <p>直接在源节点恢复（xfs 或共享后端均可）。速度最快、无线程上传说，调度器<strong>始终优先</strong>此选项。</p>
+                        <p>直接在源节点恢复（xfs 或共享后端均可）。速度最快、无远程拉取，调度器<strong>始终优先</strong>此选项。</p>
                     </div>
                     <div class="decision-card">
                         <span class="badge badge-primary">跨机恢复</span>
                         <h4>源节点离线 / 被隔离</h4>
-                        <p>检查三件事：① 模板是 <code>backend=jfs|s3</code>；② <code>remote_status=ready</code>；③ 目标节点 <code>cpuid_hash</code> / <code>host_kernel_release</code> 匹配。全部满足才选兼容节点，否则报错。</p>
+                        <p>检查三件事：① 模板 / 快照是 <code>backend=cubestor|jfs</code>；② <code>remote_status=ready</code>；③ 目标节点 <code>cpuid_hash</code> 匹配，未绑定机型时 <code>host_kernel_release</code> 也匹配。全部满足才选兼容节点，否则报错。</p>
                     </div>
                     <div class="decision-card">
                         <span class="badge badge-danger">禁止跨机</span>
                         <h4>使用了 host-mount</h4>
-                        <p>挂载了宿主机目录的沙箱<strong>无法跨机</strong>。若必须迁移，改用 fs-only 快照并在目标节点重新声明挂载。</p>
+                        <p>挂载了宿主机目录的沙箱<strong>无法跨机恢复，也不能 evacuate</strong>。若必须迁移，改用 fs-only 快照并在目标节点重新声明挂载。</p>
                     </div>
                 </div>
 
-                <h3>8.2 生命周期时间线：快照 → 暂停 → 迁移 → 恢复</h3>
-                <p>以 S3 共享后端为例，一次典型的跨机迁移经历以下阶段（各阶段耗时见第 7.3 节基准表）：</p>
+                <h3>8.2 生命周期时间线：快照 → 异步上传 → 恢复</h3>
+                <p>以 Cubestor 共享后端为例，一次典型的跨机恢复经历以下阶段：</p>
 
                 <div class="timeline">
                     <div class="timeline-item done">
-                        <h4><span class="timeline-time">T0</span>快照 / 暂停</h4>
-                        <p>对源沙箱 <code>create_snapshot()</code> 或 <code>pause(wait=True)</code>。S3 同一时刻只能有一个 export；Pause 总在源节点完成。</p>
+                        <h4><span class="timeline-time">T0</span>暂停 / 快照</h4>
+                        <p>对源沙箱 <code>create_snapshot()</code> 或 <code>pause()</code>。API 返回时本机数据已就绪，可立即在源节点恢复或创建。</p>
                     </div>
                     <div class="timeline-item done">
-                        <h4><span class="timeline-time">T1</span>共享 export</h4>
-                        <p>把包推送到共享 S3 / JuiceFS，轮询 <code>remote_status</code> 直到 <code>ready</code>。这段等待在基准里单列为「快照共享 / 暂停共享」。</p>
+                        <h4><span class="timeline-time">T1</span>异步上传共享层</h4>
+                        <p>后台通过 CoW + 块级增量把数据同步到共享层，轮询 <code>remote_status</code> / <code>pauseRemoteStatus</code> 直到 <code>ready</code>；上传期间非本机恢复会失败。</p>
                     </div>
                     <div class="timeline-item">
-                        <h4><span class="timeline-time">T2</span>隔离源节点</h4>
-                        <p>用 <code>cubeopscli</code> 隔离源节点使其不可调度，调度器才会考虑兼容的目标节点。</p>
+                        <h4><span class="timeline-time">T2</span>隔离 / 下线源节点</h4>
+                        <p>用 <code>cubeopscli node isolate</code> 让源节点不可调度（或节点已离线），调度器才会考虑兼容的目标节点。</p>
                     </div>
                     <div class="timeline-item">
-                        <h4><span class="timeline-time">T3</span>目标节点 import</h4>
-                        <p>目标节点登记 + lease + activate（FromSnap / Resume），开始按需拉取页面，进入 <code>running</code>。</p>
+                        <h4><span class="timeline-time">T3</span>目标节点恢复</h4>
+                        <p>目标节点登记 + lease + activate（FromSnap / Resume），按需从共享层拉取页面，进入 <code>running</code>。</p>
                     </div>
                     <div class="timeline-item done">
                         <h4><span class="timeline-time">T4</span>恢复完成</h4>
-                        <p>沙箱在目标节点 <code>running</code>，guest 继续后台按页拉取。注意：短时间内无法再次 Pause 或制作快照（已知问题 3）。</p>
+                        <p>沙箱在目标节点 <code>running</code>，后续页面按需拉取；路由按 <code>NodeID</code> 指向新节点，客户端重连即可。</p>
                     </div>
                 </div>
 
                 <div class="state-machine">
                     <span class="state running">running（源）</span>
                     <span class="diagram-arrow">→</span>
-                    <span class="state paused">export / pause</span>
+                    <span class="state paused">pause / snapshot</span>
                     <span class="diagram-arrow">→</span>
                     <span class="state pending">inprogress</span>
                     <span class="diagram-arrow">→</span>
                     <span class="state running">ready → running（目标）</span>
                 </div>
-                <p><code>remote_status</code> 常见取值为 <code>pending</code> → <code>inprogress</code> → <code>ready</code>；长时间停在 <code>inprogress</code> 时按第 6.8 节排查 staging 上传与网络。</p>
+                <p><code>remote_status</code> 常见取值为 <code>pending</code> → <code>inprogress</code> → <code>ready</code>；长时间停在 <code>inprogress</code> 时按第 6.8 / 7.5 节排查上传、共享层挂载与网络。</p>
+
+                <h3>8.3 节点故障与重启时发生了什么</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>故障场景</th><th>沙箱与连接</th><th>平台行为 / 处理</th></tr></thead>
+                        <tbody>
+                            <tr><td>单个 <code>cube-proxy</code> 副本挂掉</td><td>沙箱不受影响；经过该副本的 WS/SSE/gRPC 长连接断开</td><td>客户端重连到存活副本；新请求无感</td></tr>
+                            <tr><td>仅重启 Cubelet 进程</td><td>沙箱继续运行，已有连接不断；数秒内不能新建 / 暂停</td><td>Cubelet 状态已持久化，启动后重新接管本地沙箱</td></tr>
+                            <tr><td>K8s <code>cube-node</code> Pod 重建</td><td>内存与磁盘通过 <code>pause-resume</code> 保留，但现有连接会断</td><td>Operator 隔离 → 暂停 → 重建 → 恢复 → 取消隔离；新 IP 按 <code>NodeID</code> 自动同步</td></tr>
+                            <tr><td><code>cubestord</code> 崩溃 / 升级</td><td><code>nvme</code> / <code>ublk</code> 仅短暂 I/O 停顿并自动恢复；<code>nbd</code> 会中断</td><td>生产用 <code>nvme</code>；<code>nbd</code> 升级前必须隔离并驱逐沙箱</td></tr>
+                            <tr><td>JuiceFS FUSE 重启</td><td>运行中的 <code>jfs</code> 沙箱报 I/O 错误</td><td>K8s 下先暂停并等上传完成；物理机升级前须排空</td></tr>
+                            <tr><td>宿主机断电 / 重启</td><td>内存丢失，持久磁盘与已暂停沙箱保留，连接全断</td><td><code>OnFailure/Always</code> 沙箱原地冷重启，保留 ID 与磁盘；Cubelet 自动拉起本地沙箱</td></tr>
+                            <tr><td>节点永久硬件故障</td><td>15 秒心跳超时标记 <code>(down)</code>，停止新调度，<strong>不会自动跨机驱逐</strong></td><td>人工确认断电 / 断网后 <code>mark-down</code> + <code>evacuate</code>，共享存储沙箱在健康节点冷重建并保留 ID</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>8.4 节点下线与故障迁移命令</h3>
+                <pre><code><span class="c"># 维护前：隔离，停止新调度（已有沙箱继续运行）</span>
+cubeopscli node isolate &lt;node-id&gt;
+
+<span class="c"># 故障节点：先标记下线</span>
+cubeopscli node mark-down &lt;failed-node-id&gt;
+cubeopscli node evacuate &lt;failed-node-id&gt; --dry-run
+
+<span class="c"># 必须确认故障机已物理断电、关机或彻底断网隔离后执行</span>
+cubeopscli node evacuate &lt;failed-node-id&gt; --confirm-host-down
+
+<span class="c"># 不需要保留的沙箱可批量清理</span>
+cubeopscli node destroy-sandboxes &lt;failed-node-id&gt;
+
+<span class="c"># 节点修复后恢复</span>
+cubeopscli node recover &lt;failed-node-id&gt;
+cubeopscli node unisolate &lt;failed-node-id&gt;</code></pre>
+                <div class="warning"><strong>驱逐 ≠ 热迁移。</strong>运行中的 MicroVM 固定在单节点，不能无感跨机热迁移。<code>evacuate</code> 会在健康节点<strong>冷启动重建</strong>沙箱：不恢复内存，因此不要求 CPU / 内核一致；仅支持共享存储（<code>cubestor</code> / <code>jfs</code>）、<code>restartPolicy</code> 非 <code>Never</code>、未挂载 host-mount 的运行中沙箱；本地 <code>xfs</code>、暂停态沙箱会被跳过。未确认故障机断电就 evacuate 有脑裂和双写损坏风险。</div>
+
+                <div class="info"><strong>NodeID 路由：</strong>数据面不再写死节点 IP，而是按稳定 <code>NodeID</code> 动态解析 <code>node_id → host_ip</code>（Redis Hash <code>cube:v1:shared:node:endpoint</code>）。节点 IP 变化后 CubeProxy 每 10 秒刷新路由、CubeMaster 关闭旧 IP 的连接池，入站流量自动恢复；K8s 下 <code>node_id</code> 默认取 <code>spec.nodeName</code>，前提是它保持稳定。</div>
             </section>
 
             <!-- ===================== 9. 易错点 / 记忆 / 自测 ===================== -->
@@ -1045,7 +1050,7 @@ test/tools/s3lvol_rpc.py --retry-pending</code></pre>
                     <strong>3. 以为 <code>with</code> 会删快照。</strong>上下文管理器只 <code>kill</code> 沙箱，不删快照；需显式 <code>Sandbox.delete_snapshot()</code>。只有 <code>clone()</code> 的内部快照会自动清理。
                 </div>
                 <div class="warning">
-                    <strong>4. 用 xfs 模板做跨机。</strong>默认 <code>xfs</code> 后端只在源节点保存数据，跨机必须用 <code>--backend jfs|s3</code> 创建模板，且<strong>已创建的模板不能转换后端</strong>。
+                    <strong>4. 用 xfs 模板做跨机。</strong>默认 <code>xfs</code> 后端只在源节点保存数据，跨机必须用 <code>--backend cubestor|jfs</code> 创建模板。已有 xfs 模板不会原地改后端，但可以用 <code>tpl convert</code> / <code>snapshot convert</code> 生成共享后端副本；旧 <code>--backend s3</code>（CubeS3lvol）已废弃，v1.0.0 移除。
                 </div>
                 <div class="warning">
                     <strong>5. host-mount 沙箱期望跨机。</strong>host-mount 会把沙箱固定在源节点；fs-only 快照不记录挂载，需创建时重新声明。
@@ -1054,17 +1059,20 @@ test/tools/s3lvol_rpc.py --retry-pending</code></pre>
                     <strong>6. 各节点 JFS 挂载点不一致。</strong>快照 catalog 记录绝对路径，<code>CUBE_JFS_MOUNT_PATH</code> 与 <code>CUBE_JFS_ROOT</code> 必须全集群一致，否则无法解析其他节点创建的包。
                 </div>
                 <div class="warning">
-                    <strong>7. 以为删除 S3 快照立即释放。</strong>S3 快照对象异步删除，被引用时 <code>EBUSY</code> 拒绝，需等约 60 秒 poller 或 <code>--retry-pending</code>。
+                    <strong>7. 以为开启 writeback 能加速且不影响跨机。</strong>Cubestor 要求 JuiceFS <code>--writeback=false</code>；开启后 Cubestor 拒绝启动。只有数据真正落到对象存储后才标记 <code>remote_status=ready</code>，提前跨机会失败。
+                </div>
+                <div class="warning">
+                    <strong>8. 刚 pause 就跨机。</strong><code>pause()</code> / <code>create_snapshot()</code> 返回只代表本机就绪，后台上传共享层是异步的。应立即 <code>wait_pause_remote_ready()</code> / <code>wait_snapshot_remote_ready()</code>，否则可能遇到 <code>remote_status: inprogress</code>。
                 </div>
 
                 <h3>9.2 记忆卡片</h3>
                 <div class="memory-grid">
                     <div class="memory-card"><b>四原语</b>Snapshot 存档、Clone/Fork 开新档、Rollback 读档重来；Rollback 保 ID 不变。</div>
-                    <div class="memory-card"><b>full vs fs-only</b>full 存内存可续进程；fs-only 只存文件、冷启动、不能回滚。</div>
+                    <div class="memory-card"><b>full vs fs-only</b>full 存内存可续进程、可回滚；fs-only 只存文件、冷启动、不能回滚。</div>
                     <div class="memory-card"><b>clone vs fork</b>clone 客户端编排全成全败；fork 一次服务端调用、各自成败。</div>
-                    <div class="memory-card"><b>跨机三条件</b>共享后端模板 + CPU/kernel 兼容 + 源节点不可调度。</div>
-                    <div class="memory-card"><b>JFS 必配</b>全节点 FUSE、同一元数据/对象存储、挂载点全集群一致。</div>
-                    <div class="memory-card"><b>S3 必配</b>每节点本地 512 GiB 稀疏 WAL 镜像 + 约 2 核 23 GiB；x86_64 需 AVX2。</div>
+                    <div class="memory-card"><b>跨机四条件</b>共享后端 + 远程就绪 + CPU 兼容（机型可豁免内核小版本）+ 源节点不可调度。</div>
+                    <div class="memory-card"><b>Cubestor</b>本地盘承接稳态 IO，共享层按需拉取；CoW + 块级增量；writeback 必须关。</div>
+                    <div class="memory-card"><b>故障迁移</b>运行中 VM 不能热迁移；evacuate 是健康节点冷重建，保留 ID、不恢复内存。</div>
                 </div>
 
                 <h3>9.3 自测</h3>
@@ -1075,8 +1083,8 @@ test/tools/s3lvol_rpc.py --retry-pending</code></pre>
                         <p>用 <code>fork(count=100)</code>。它是一次服务端调用、单次快照、N 路派生，且<strong>各自独立成败</strong>——部分成功保留副本且不抛异常，临时快照由服务端管理。若需要「全成或全败」语义，才用 <code>clone(n=100, concurrency=C)</code>。<code>count</code> 上限为 100。</p>
                     </details>
                     <details>
-                        <summary>Q2：一个用 <code>--backend jfs</code> 创建、且挂载了宿主机目录的沙箱，源节点下线后能否跨机恢复？</summary>
-                        <p>不能。host-mount 会把沙箱固定在源节点，无法保证挂载目录在目标节点可访问。若必须迁移，应改用 fs-only 快照（不记录挂载），在目标节点创建时重新声明挂载，按普通新建沙箱调度。</p>
+                        <summary>Q2：一个用 <code>--backend cubestor</code> 创建、且挂载了宿主机目录的沙箱，源节点下线后能否跨机恢复？</summary>
+                        <p>不能。host-mount 会把沙箱固定在源节点，无法保证挂载目录在目标节点可访问，也不能 <code>evacuate</code>。若必须迁移，应改用 fs-only 快照（不记录挂载），在目标节点创建时重新声明挂载，按普通新建沙箱调度。</p>
                     </details>
                     <details>
                         <summary>Q3：为什么 <code>create_snapshot(mode="fs-only")</code> 之后调用 <code>rollback()</code> 会失败？想回滚该怎么办？</summary>

@@ -15,7 +15,7 @@
 - 中文撰写，专有名词保留英文原文（如 MicroVM、CubeCoW、PVM、CubeVS、CubeEgress、Volume、Snapshot、Clone、Rollback）。
 - **提炼而非照搬**：官方文档的长段落要压缩成结论、清单、表格、流程图；保留关键命令、参数、默认值、限制条件。
 - 先给结论，再解释机制；先画关系，再展开细节。
-- 不编造事实。源文档没有的内容不要补；不确定的内容标注“以官方文档为准”。
+- 不编造事实。源文档没有的内容不要补；不确定的内容标注“以官方文档为准”。版本事实以 v0.9.0 为准：Cubestor、CLM 移除、16 类 Webhook、postStart/preStop、动态规格、Volume 热挂载/S3 预签名、K8s per-node StatefulSet、OTel 端到端、内存回收。已废弃项（CubeS3lvol / `backend=s3`、腾讯云 Terraform 部署器）必须显式标注，不要继续作为新部署推荐。
 - 每页至少包含：一张架构/流程图、2 张以上表格、一个“易错点/最佳实践”区块、一个“记忆卡片”或自测区块。
 
 ## 2. 页面骨架
@@ -175,23 +175,23 @@ kubectl get pods -n cube-system</code></pre>
 
 ## 5. 页面清单与源文件映射
 
-所有源文件位于 `/tmp/cube-docs/guide/...`。
+所有源文件位于官方文档站 `/zh/guide/...`，本站在 v0.9.0（2026-12-11）口径下建立映射。
 
 | 输出页面 | 源文件 |
 |---|---|
 | `intro.html` | introduction, quickstart, e2b-compatibility |
-| `deploy-basic.html` | pvm-deploy, bare-metal-deploy, self-build-deploy, multi-node-deploy |
-| `k8s.html` | kubernetes/index, install, architecture, upgrade, faq |
-| `deploy-cloud.html` | tencentcloud-terraform-deploy, offline-deploy, dev-environment, downloads |
-| `concepts.html` | lifecycle, webhooks, qos, templates |
-| `snapshots.html` | snapshot-rollback-clone, cross-node-snapshot/* |
-| `templates.html` | tutorials/template-from-image, bring-your-own-image, template-from-sandbox, prewarm-template-service, template-build-practice, environment-variables, template-aliases, mcp-gateway |
-| `tutorials.html` | tutorials/examples, tutorials/sdk/python, go, nodejs |
+| `deploy-basic.html` | pvm-deploy, bare-metal-deploy, self-build-deploy, multi-node-deploy, hybrid-deploy |
+| `k8s.html` | kubernetes/index, install, architecture, upgrade, faq, high-availability/data-plane |
+| `deploy-cloud.html` | offline-deploy, dev-environment, downloads（腾讯云 Terraform 已废弃，仅保留迁移说明） |
+| `concepts.html` | lifecycle, webhooks, qos, memory-reclaim, templates（概览） |
+| `snapshots.html` | snapshot-rollback-clone, cross-node-snapshot/requirements, cubestor, cubestor-plugins, juicefs |
+| `templates.html` | templates（概览）, template-from-image, bring-your-own-image, template-from-sandbox, prewarm-template-service, template-build-practice, environment-variables, template-aliases, dynamic-cpu-memory-resize, mcp-gateway |
+| `tutorials.html` | tutorials/examples, sdk/python, go, nodejs |
 | `network.html` | network-policy, route-aware-egress, sandbox-to-sandbox, restrict-public-access, https-and-domain |
 | `security.html` | security-proxy, authentication, network-hardening |
-| `storage.html` | volume, volume-plugin |
-| `operations.html` | webui, cli-tools, node-operations, service-management, cubemaster-scheduler-config, scheduler-plugin, soft-delete-purge, component-multiversion, redis-cluster |
-| `observability.html` | observability, sandbox-logs, tracing, performance-benchmark |
+| `storage.html` | volume, volume-plugin, cross-node-snapshot/cubestor（存储版图） |
+| `operations.html` | webui, cli-tools, node-operations, service-management, cubemaster-scheduler-config, scheduler-plugin, soft-delete-purge, component-multiversion, redis-cluster, high-availability/control-plane |
+| `observability.html` | observability, tracing, sandbox-logs, performance-benchmark |
 | `metrics.html` | cubeproxy-metrics, resource-metrics, network-metrics |
 | `troubleshooting.html` | troubleshooting/index, deployment, templates, local-network-cidr-conflict, host-mount-permissions, component-log-locations |
 

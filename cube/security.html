@@ -23,7 +23,7 @@
                 </svg>
                 <span>安全、鉴权与网络加固</span>
             </h1>
-            <p class="subtitle">从沙箱出网 L7 代理、API 鉴权回调到主机网络加固与 TLS，构建端到端分层防线</p>
+            <p class="subtitle">从沙箱出网 L7 代理、API 鉴权（回调 / 单密钥）与限流，到主机网络加固与 TLS，构建端到端分层防线</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
                 <span class="badge badge-outline">第 10 章</span>
@@ -95,7 +95,7 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 10 章</span>
                 <h1>安全、鉴权与网络加固</h1>
-                <p>这一页把 CubeSandbox 的安全相关能力串成一条完整防线：沙箱出网如何被 L7 代理拦截、过滤、注入凭证并审计；控制面 API 如何通过回调式鉴权确认身份；主机监听面如何收敛、凭据如何处置、TLS 在哪里终止。它承接第 9 章「网络策略」，向下与第 12 章「管理与运维」衔接。</p>
+                <p>这一页把 CubeSandbox 的安全相关能力串成一条完整防线：沙箱出网如何被 L7 代理拦截、过滤、注入凭证并审计；控制面 API 如何通过回调或单密钥确认身份、如何限流；主机监听面如何收敛、凭据如何处置、TLS 在哪里终止。它承接第 9 章「网络策略」，向下与第 12 章「管理与运维」衔接。</p>
                 <div class="page-meta">
                     <span>📖 预计 40 分钟</span>
                     <span>🎯 难度：进阶</span>
@@ -110,7 +110,7 @@
                     <li><a href="#egress-chain">2. 出网代理：拦截链路</a></li>
                     <li><a href="#egress-rules">3. 出网代理：过滤与凭证注入</a></li>
                     <li><a href="#egress-ops">4. 出网代理：审计、边界与扩展</a></li>
-                    <li><a href="#auth">5. API 鉴权：回调式身份校验</a></li>
+                    <li><a href="#auth">5. API 鉴权与限流</a></li>
                     <li><a href="#hardening">6. 网络加固：监听面与加固方案</a></li>
                     <li><a href="#hardening-ports">7. 网络加固：端口、凭据与 TLS</a></li>
                     <li><a href="#practices">8. 最佳实践与易错点</a></li>
@@ -127,8 +127,8 @@
                     <div class="arch-label">入站 · API 鉴权</div>
                     <div class="arch-layer">
                         <div class="arch-box control">客户端<small>SDK / curl</small></div>
-                        <div class="arch-box primary">CubeAPI<small>提取凭证 → 回调</small></div>
-                        <div class="arch-box security">Auth Callback<small>路径 + 方法校验</small></div>
+                        <div class="arch-box primary">CubeAPI<small>提取凭证 → 回调/本地比对</small></div>
+                        <div class="arch-box security">Auth Callback<small>或 CUBE_API_KEY</small></div>
                     </div>
                     <div class="arch-connector strong">↓ 沙箱出网</div>
                     <div class="arch-label">出站 · L7 安全代理</div>
@@ -154,14 +154,14 @@
                         </thead>
                         <tbody>
                             <tr><td>出网安全代理 CubeEgress</td><td>沙箱 → 公网的 HTTP/HTTPS</td><td>仅覆盖 80/443 及规则声明端口</td><td><code>network={"rules": …}</code></td></tr>
-                            <tr><td>API 鉴权（Auth Callback）</td><td>入站 CubeAPI 请求</td><td>关闭（全部放通）</td><td><code>AUTH_CALLBACK_URL</code></td></tr>
+                            <tr><td>API 鉴权（回调 / 单密钥）</td><td>入站 CubeAPI 请求</td><td>关闭（全部放通）</td><td><code>AUTH_CALLBACK_URL</code>、<code>CUBE_API_KEY</code></td></tr>
                             <tr><td>网络加固</td><td>主机监听面 / 管理端口</td><td>多为 <code>0.0.0.0</code></td><td><code>*_BIND</code>、<code>iptables</code> / <code>ufw</code></td></tr>
                             <tr><td>TLS</td><td>传输加密与对端身份</td><td>cube-proxy 使用 <code>mkcert</code> 证书</td><td>替换生产证书 / 反向代理</td></tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="note"><strong>怎么读这一页：</strong>第 2–4 节讲「沙箱能访问什么、带了什么凭证、留下了什么日志」；第 5 节讲「谁能调用控制面 API」；第 6–7 节讲「主机端口该暴露给谁」；第 8–9 节是清单与自测。四条防线要一起看，才能判断一个部署是否真正安全。</div>
+                <div class="note"><strong>怎么读这一页：</strong>第 2–4 节讲「沙箱能访问什么、带了什么凭证、留下了什么日志」；第 5 节讲「谁能调用控制面 API、限流阈值与多租户边界」；第 6–7 节讲「主机端口该暴露给谁」；第 8–9 节是清单与自测。各条防线要一起看，才能判断一个部署是否真正安全。</div>
             </section>
 
             <!-- ================= 2. 拦截链路 ================= -->
@@ -316,6 +316,22 @@ rules = [
                 <div class="info"><strong>未覆盖端口怎么走：</strong>任何规则都没有覆盖的端口，仍回落到 L3/L4 的 <code>allow_out</code> / <code>deny_out</code> 策略，不会进入 CubeEgress。</div>
                 <div class="warning"><strong>allow 与 deny 省略 <code>port</code> 的语义不同：</strong><code>allow</code> 省略 <code>port</code> 收窄到 <code>{80/http, 443/https}</code>（fail-closed）；<code>deny</code> 省略 <code>port</code> 时在该 host 内<strong>与端口无关</strong>，任何端口进来的被拦截流量都会命中。这能防止「较宽的 host deny 被较窄的自定义端口 allow 绕过」——<code>deny host="*.example.com"</code> 仍会命中 <code>api.example.com:8443</code>，想放行这个例外，请把更具体的 allow 规则放在前面。</div>
                 <div class="note"><strong>L3/L4 与 L7 并存：</strong>同一个域名可以同时出现在 <code>allow_out</code> 列表和某条 L7 <code>rule</code> 里，两者并存——学到的 IP 既有一条纯 <code>/32</code> 任意端口放行（保留普通 SNAT 访问），也有每个 rule 端口一条 L7 <code>(ip, port)</code> 条目（让这些端口进代理）。给已在 <code>allow_out</code> 里的域名再加 L7 rule，<strong>不会</strong>移除它原有的纯 L3 放行，只是在 rule 端口上叠加了 L7 拦截。</div>
+
+                <h3>规则语义速查（v0.9.0 复核）</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>维度</th><th>语义</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>match</code> 字段</td><td><code>scheme</code> / <code>port</code> / <code>sni</code> / <code>host</code> / <code>method</code> / <code>path</code>；请求要同时满足所有出现的字段，未出现的字段视作通配。</td></tr>
+                            <tr><td>判定顺序</td><td>首条命中即决定结果；任何规则都不命中的请求<strong>默认拒绝</strong>，返回 HTTP <code>403</code>。</td></tr>
+                            <tr><td><code>host</code> 取值</td><td>域名或<strong>单个 IP</strong>；<strong>不支持 CIDR</strong>。每个 host 最多 8 个不同的 <code>(port, scheme)</code> 组合。</td></tr>
+                            <tr><td>省略 <code>port</code>（allow）</td><td>收窄到 <code>{80/http, 443/https}</code>，fail-closed。</td></tr>
+                            <tr><td>省略 <code>port</code>（deny）</td><td>在该 host 内与端口无关：从任意端口进来的被拦截流量都会命中。</td></tr>
+                            <tr><td>凭证注入</td><td>只有 <code>action.allow=true</code> 的 inject 生效；密钥只存在于规则/CubeEgress，不进入沙箱。</td></tr>
+                            <tr><td>审计</td><td><code>action.audit</code> 默认 <code>metadata</code>；<code>full</code> 当前等同 <code>metadata</code>（预留）。</td></tr>
+                        </tbody>
+                    </table>
+                </div>
 
                 <h3>凭证注入：密钥留在控制面</h3>
                 <p>inject 规则在匹配成功后向出方向请求追加固定 header，最经典的场景是注入 API token：</p>
@@ -535,20 +551,37 @@ sudo docker exec cube-egress nginx -s reload</code></pre>
 
             <!-- ================= 5. API 鉴权 ================= -->
             <section class="concept-section" id="auth">
-                <h2><span class="section-num">5</span>API 鉴权：回调式身份校验</h2>
-                <p>Cube API Server <strong>默认不启用鉴权</strong>，所有请求直接放通。如需鉴权，启动时指定一个回调地址即可。启用后，每个入站请求的凭证 header 都会被转发到你的回调服务——Cube API Server 仅负责转发，<strong>鉴权决策由回调方完成</strong>。</p>
+                <h2><span class="section-num">5</span>API 鉴权与限流</h2>
+                <p>Cube API Server <strong>默认不启用鉴权</strong>，所有请求直接放通。如需鉴权，有两种模式：设置 <code>AUTH_CALLBACK_URL</code> 走外部回调，或只设置 <code>CUBE_API_KEY</code> 走本地单密钥比对。两者同时存在时，<strong>外部回调优先</strong>。回调模式下，每个入站请求的凭证 header 都会被转发到你的回调服务——Cube API Server 仅负责转发，<strong>鉴权决策由回调方完成</strong>。</p>
+
+                <h3>鉴权模式</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>模式</th><th>配置</th><th>行为</th><th>优先级</th></tr></thead>
+                        <tbody>
+                            <tr><td>不鉴权（默认）</td><td><code>AUTH_CALLBACK_URL</code> 与 <code>CUBE_API_KEY</code> 都不设</td><td>所有请求放通，不校验凭证</td><td>—</td></tr>
+                            <tr><td>外部回调</td><td><code>AUTH_CALLBACK_URL</code></td><td>提取凭证并转发回调；回调 <code>200</code> 放行，其他状态码拒绝</td><td>最高</td></tr>
+                            <tr><td>单密钥</td><td>只设 <code>CUBE_API_KEY</code></td><td>CubeAPI 在本地比对密钥；匹配放行，缺失或不匹配返回 <code>401</code></td><td>次之</td></tr>
+                            <tr><td>两者同时设置</td><td><code>AUTH_CALLBACK_URL</code> + <code>CUBE_API_KEY</code></td><td>走外部回调；本地单密钥比对不生效</td><td>回调优先</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="warning"><strong>单密钥是「一个密钥全放通」：</strong><code>CUBE_API_KEY</code> 模式只校验调用方是否持有同一个密钥，<strong>不区分路径、方法或租户</strong>。需要只读/读写分级、租户隔离或 body 级校验时，请使用回调模式，或在业务网关/控制面代理实现。</div>
 
                 <h3>启用方式</h3>
-                <p>通过 <code>--auth-callback-url</code> 启动参数或对应的环境变量指定回调地址（CLI 参数优先级高于环境变量）：</p>
-                <pre><code><span class="c"># 启动参数</span>
+                <p>外部回调通过 <code>--auth-callback-url</code> 启动参数或对应的环境变量指定（CLI 参数优先级高于环境变量）；单密钥模式设置 <code>CUBE_API_KEY</code> 即可：</p>
+                <pre><code><span class="c"># 外部回调</span>
 ./cube-api --auth-callback-url https://your-auth-service/verify
 
 <span class="c"># 或环境变量</span>
 <span class="k">export</span> AUTH_CALLBACK_URL=https://your-auth-service/verify
-./cube-api</code></pre>
-                <p>未设置 <code>AUTH_CALLBACK_URL</code> 时（默认），所有请求无需凭证即可通过。</p>
+./cube-api
 
-                <h3>工作原理</h3>
+<span class="c"># 单密钥模式（未设置 AUTH_CALLBACK_URL 时生效）</span>
+<span class="k">export</span> CUBE_API_KEY=your-strong-random-key</code></pre>
+                <p>未设置 <code>AUTH_CALLBACK_URL</code> 和 <code>CUBE_API_KEY</code> 时（默认），所有请求无需凭证即可通过。单密钥模式下务必使用高强度随机值，不要沿用示例值；具体默认值以部署配置为准。</p>
+
+                <h3>工作原理（外部回调模式）</h3>
                 <div class="h-diagram">
                     <div class="arch-box control">客户端<small>Bearer / API Key</small></div>
                     <div class="diagram-arrow">→</div>
@@ -559,7 +592,7 @@ sudo docker exec cube-egress nginx -s reload</code></pre>
                 <div class="flow-diagram">
                     <div class="flow-step"><b>① 客户端</b>：携带 <code>Authorization: Bearer &lt;key&gt;</code> 或 <code>X-API-Key: &lt;key&gt;</code> 请求 CubeAPI</div>
                     <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>② CubeAPI</b>：从请求 header 提取凭证（<code>Authorization: Bearer</code> 优先于 <code>X-API-Key</code>），记录原始请求路径与 HTTP 方法</div>
+                    <div class="flow-step"><b>② CubeAPI</b>：从请求 header 提取凭证（<code>Authorization: Bearer</code> 优先于 <code>X-API-Key</code>），记录原始请求路径与 HTTP 方法。单密钥模式在此步直接本地比对，匹配放行、不匹配 <code>401</code>，不再进入 ③–⑤</div>
                     <div class="flow-arrow">↓</div>
                     <div class="flow-step"><b>③ CubeAPI → 回调</b>：向 <code>AUTH_CALLBACK_URL</code> 发 <code>POST</code>，透传凭证 header、<code>X-Request-Path</code>、<code>X-Request-Method</code></div>
                     <div class="flow-arrow">↓</div>
@@ -568,12 +601,17 @@ sudo docker exec cube-egress nginx -s reload</code></pre>
                     <div class="flow-step"><b>⑤ CubeAPI 回写</b>：回调 <code>200</code> → 放行；非 <code>200</code> → 客户端收到 <code>401 Unauthorized</code>；回调不可达 → <code>500</code></div>
                 </div>
 
-                <h3>SDK 侧配置</h3>
-                <p>E2B SDK 会将 <code>E2B_API_KEY</code> 的值以 <code>Authorization: Bearer &lt;key&gt;</code> 的形式附加到每个请求中：</p>
-                <pre><code><span class="k">export</span> E2B_API_KEY=your-actual-api-key</code></pre>
-                <p>如果不使用 E2B SDK，也可以直接发送 <code>X-API-Key</code>：</p>
+                <h3>SDK 侧配置与客户端凭证</h3>
+                <p><code>cubesandbox</code> SDK 会读取 <code>CUBE_API_KEY</code>（同样兼容 <code>E2B_API_KEY</code>），把值以 <code>Authorization: Bearer &lt;key&gt;</code> 的形式附加到每个请求中：</p>
+                <pre><code><span class="c"># 推荐：CubeSandbox 专用变量</span>
+<span class="k">export</span> CUBE_API_KEY=your-actual-api-key
+
+<span class="c"># 兼容：cubesandbox SDK 也会读取 E2B_API_KEY</span>
+<span class="k">export</span> E2B_API_KEY=your-actual-api-key</code></pre>
+                <div class="warning"><strong>不要用官方 e2b Python SDK 直连 CubeSandbox。</strong>官方 <code>e2b</code> Python SDK 硬编码了 <code>e2b.cloud</code> 服务地址，无法指向 CubeSandbox；必须使用 <code>cubesandbox</code> SDK（它同样读取 <code>CUBE_API_KEY</code> / <code>E2B_API_KEY</code>）。<code>E2B_API_KEY</code> 在这里只是兼容变量名，不代表官方 e2b SDK 可用。</div>
+                <p>如果不使用 SDK，直接发 HTTP 请求时也可以发送 <code>X-API-Key</code>：</p>
                 <pre><code>X-API-Key: your-actual-api-key</code></pre>
-                <p>两种格式均支持。两者同时存在时，<code>Authorization: Bearer</code> 优先。</p>
+                <p><code>Authorization: Bearer</code> 与 <code>X-API-Key</code> 两种格式均支持；两者同时存在时，<strong><code>Authorization: Bearer</code> 优先</strong>。</p>
 
                 <h3>回调请求格式</h3>
                 <p>Cube API Server 向回调地址发送的 <code>POST</code> 请求包含以下 header：</p>
@@ -590,7 +628,7 @@ sudo docker exec cube-egress nginx -s reload</code></pre>
                         </tbody>
                     </table>
                 </div>
-                <p>两个凭证 header 互斥，回调方收到哪个取决于客户端发送的是哪种格式。若两者都未携带，CubeAPI 直接返回 <code>401</code>，不会调用你的服务。</p>
+                <p>回调方只会收到一个凭证 header：两者同时存在时 <code>Authorization: Bearer</code> 优先，<code>X-API-Key</code> 不会被转发。若两者都未携带，CubeAPI 直接返回 <code>401</code>，不会调用你的服务。</p>
 
                 <h3>回调示例（Python / FastAPI）</h3>
                 <pre><code><span class="k">from</span> fastapi <span class="k">import</span> FastAPI, Request
@@ -649,7 +687,38 @@ FULL_ACCESS_KEYS = {<span class="s">"secret-key-1"</span>, <span class="s">"secr
                     </table>
                 </div>
                 <div class="warning"><strong>回调服务可用性即鉴权可用性：</strong>回调地址不可达时，CubeAPI 采取「失败即拒绝」策略（请求被拒绝，返回 <code>500</code>）。请保证鉴权服务有足够可用性并保持低延迟，因为每个 API 请求都会等待它返回。</div>
-                <div class="tip"><strong>健康检查例外：</strong>启用 Auth Callback 后，除 <code>GET /health</code> 外的所有 API 请求都必须携带凭证。不要把健康探针也接到需要鉴权的路径上。</div>
+                <div class="tip"><strong>健康检查例外：</strong>启用鉴权后，除 <code>GET /health</code> 外的所有 API 请求都必须携带凭证。不要把健康探针也接到需要鉴权的路径上。</div>
+
+                <h3>回调边界与多租户</h3>
+                <p>回调只能看到 <strong>Header</strong>（<code>Authorization</code>、<code>X-API-Key</code>、<code>X-Request-Path</code>、<code>X-Request-Method</code>），<strong>看不到请求体（body）</strong>。这决定了回调能做的授权粒度，也决定了它不能替代业务层的多租户隔离：</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>能力</th><th>回调 / 单密钥能否做到</th><th>说明</th></tr></thead>
+                        <tbody>
+                            <tr><td>按路径 + 方法授权</td><td><span class="check">能（回调）</span></td><td>依赖 <code>X-Request-Path</code> 与 <code>X-Request-Method</code>。</td></tr>
+                            <tr><td>校验 body 中的 <code>volumeMounts</code> / <code>private_data</code></td><td><span class="cross">不能</span></td><td>回调看不到请求体，无法检查这些创建参数。</td></tr>
+                            <tr><td>限制卷内子路径</td><td><span class="cross">不能</span></td><td>回调没有 body，也没有卷路径上下文。</td></tr>
+                            <tr><td>S3 预签名 <code>content-url</code> 鉴权</td><td>仅卷级</td><td>签名绑定的是某个卷，无法限制卷内子路径。</td></tr>
+                            <tr><td><code>GET /volumes</code> 按租户过滤</td><td><span class="cross">不能</span></td><td>单密钥 / 回调都不携带租户上下文。</td></tr>
+                            <tr><td>完整多租户隔离</td><td><span class="cross">不能</span></td><td>需要业务网关或控制面代理。</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="danger"><strong>不要把回调当作多租户边界：</strong>回调只能粗粒度地按路径/方法授权，无法限制 <code>volumeMounts</code>、<code>private_data</code> 或卷内子路径。完整多租户应在<strong>业务网关或控制面代理</strong>完成租户映射、请求体校验与卷路径约束，再把请求转发给 CubeAPI；同时保持 <strong>CubeMaster 仅内网可达</strong>（CubeMaster 无鉴权），不要让租户直连。</div>
+
+                <h3>限流</h3>
+                <p>CubeAPI 的<strong>读、写限流阈值可以独立配置</strong>；CubeMaster 同时最多执行 <strong>32 个 Presign</strong>，超过上限返回 <code>429 Too Many Requests</code>。具体默认阈值以部署配置为准——源文档没有给出统一默认值，不要按固定数字规划容量或在重试逻辑里写死。</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>位置</th><th>行为</th><th>超限响应</th></tr></thead>
+                        <tbody>
+                            <tr><td>CubeAPI 读</td><td>阈值可独立配置</td><td>被限流（状态码以部署实现为准）</td></tr>
+                            <tr><td>CubeAPI 写</td><td>阈值可独立配置</td><td>被限流（状态码以部署实现为准）</td></tr>
+                            <tr><td>CubeMaster Presign</td><td>同时最多执行 32 个</td><td><code>429 Too Many Requests</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="tip"><strong>Presign 常见于 S3 预签名 <code>content-url</code> 等卷访问。</strong>批量生成 URL、创建卷或做并发压测时，要控制并发并处理 <code>429</code> 重试；阈值以实际部署配置为准。</div>
             </section>
 
             <!-- ================= 6. 网络加固监听面 ================= -->
@@ -667,6 +736,7 @@ FULL_ACCESS_KEYS = {<span class="s">"secret-key-1"</span>, <span class="s">"secr
                         <tbody>
                             <tr><td>CubeMaster</td><td><code>0.0.0.0</code></td><td><code>8089</code></td><td><code>.env</code> 中的 <code>CUBEMASTER_HTTP_BIND</code></td><td>集群管理 HTTP API，<strong>无鉴权</strong></td></tr>
                             <tr><td>CubeAPI</td><td><code>0.0.0.0</code></td><td><code>3000</code></td><td><code>.env</code> 中的 <code>CUBE_API_BIND</code></td><td>沙箱生命周期 API</td></tr>
+                            <tr><td>CubeAPI（宿主机端口端点查询）</td><td>随 CubeAPI 绑定</td><td>同 CubeAPI <code>3000</code></td><td><code>CUBE_API_ALLOW_GET_HOST_PORT</code></td><td>控制宿主机端口端点查询接口是否开放；关闭后 SDK <code>get_exposed_port_endpoint</code> 类能力不可用；默认值以部署配置为准</td></tr>
                             <tr><td>Cubelet gRPC</td><td><code>0.0.0.0</code></td><td><code>9999</code></td><td><code>Cubelet/config/config.toml</code> 的 <code>tcp_address</code></td><td>节点管理 RPC，<strong>无 TLS</strong></td></tr>
                             <tr><td>Cubelet HTTP</td><td><code>0.0.0.0</code></td><td><code>9998</code></td><td><code>[http] address</code></td><td>调试 / metrics</td></tr>
                             <tr><td>cube-proxy</td><td><code>0.0.0.0</code></td><td><code>80</code> / <code>443</code> / <code>9090</code></td><td><code>CUBE_PROXY_HTTP_PORT</code> / <code>CUBE_PROXY_HTTPS_PORT</code> / <code>CUBE_PROXY_GRPC_PORT</code></td><td>设计上即面向公网</td></tr>
@@ -680,6 +750,7 @@ FULL_ACCESS_KEYS = {<span class="s">"secret-key-1"</span>, <span class="s">"secr
                     </table>
                 </div>
                 <p>MySQL、Redis 以及 MinIO 控制台已由内置 compose 模板绑定到回环地址。MinIO S3 API 发布在节点 IP 上，供计算节点访问——请用防火墙将 TCP <code>9000</code> 限制在内网。<strong>需要重点关注的是表中默认为 <code>0.0.0.0</code> 的其余服务。</strong></p>
+                <div class="warning"><strong><code>CUBE_API_ALLOW_GET_HOST_PORT</code>：</strong>它控制 CubeAPI 的宿主机端口端点查询接口是否开放。关闭后，SDK 的 <code>get_exposed_port_endpoint</code> 类能力不可用，但不会影响已建立的端口映射数据面。默认值文档未给出，<strong>以部署配置为准</strong>；不需要把 <code>hostIP:hostPort</code> 暴露给调用方时建议关闭，减少端口信息暴露面。</div>
 
                 <h3>暴露面分层</h3>
                 <div class="arch-diagram">
@@ -764,6 +835,14 @@ sudo ufw enable</code></pre>
                 </div>
                 <div class="warning"><strong>绑内网 IP 的前提：</strong>多机部署中，控制节点通过 <code>tcp_address</code> 连接每个 compute 节点的 Cubelet。如果绑定到内网 IP，请确保控制节点能够路由到该地址；绑定到 <code>127.0.0.1</code> <strong>会破坏</strong>多机通信。</div>
 
+                <h3>宿主机端口端点查询开关</h3>
+                <p><code>CUBE_API_ALLOW_GET_HOST_PORT</code> 控制 CubeAPI 是否开放宿主机端口端点查询接口（用于把沙箱映射端口解析为宿主机 <code>hostIP:hostPort</code>）。它与监听绑定是两件事：即使 API 监听在内网，这个开关仍然决定调用方能否查到 <code>hostIP:hostPort</code>。</p>
+                <ul>
+                    <li><strong>关闭后</strong>：SDK 的 <code>get_exposed_port_endpoint</code> 类能力不可用，调用方需要改走控制面/运维渠道获取端点。</li>
+                    <li><strong>默认值</strong>：文档未给出统一默认值，<strong>以部署配置为准</strong>。</li>
+                    <li><strong>建议</strong>：不需要沙箱间母机端口直连、或担心 <code>hostPort</code> 信息暴露时关闭；确需使用时，配合第 6 节的绑定与防火墙白名单限制调用方。</li>
+                </ul>
+
                 <h3>默认凭据风险</h3>
                 <p><code>env.example</code> 中的以下取值均为<strong>示例值</strong>——任何超出本地评估范围的部署都必须修改：</p>
                 <div class="table-wrap">
@@ -780,10 +859,10 @@ sudo ufw enable</code></pre>
                         </tbody>
                     </table>
                 </div>
-                <div class="danger"><strong>默认 <code>E2B_API_KEY=e2b_000000</code> 等于没有鉴权。</strong>公网部署必须替换全部示例凭据，并配合第 5 节的 Auth Callback 把 API 鉴权真正打开。</div>
+                <div class="danger"><strong>默认 <code>E2B_API_KEY=e2b_000000</code> 等于没有鉴权。</strong>公网部署必须替换全部示例凭据，并配合第 5 节的 Auth Callback 或 <code>CUBE_API_KEY</code> 单密钥模式把 API 鉴权真正打开。若使用 <code>CUBE_API_KEY</code>，同样要使用高强度随机值；其默认值与是否预置以部署配置为准。</div>
 
-                <h3>自定义鉴权（Auth Callback）与 TLS</h3>
-                <p>CubeAPI 默认<strong>对所有请求放行、不做任何凭证校验</strong>。对于任何超出本地评估范围的部署，都应通过 Auth Callback 机制把鉴权决策委托给你自己的鉴权服务（实现见第 5 节）。TLS 方面：</p>
+                <h3>自定义鉴权（Auth Callback / 单密钥）与 TLS</h3>
+                <p>CubeAPI 默认<strong>对所有请求放行、不做任何凭证校验</strong>。对于任何超出本地评估范围的部署，至少应设置 <code>CUBE_API_KEY</code> 打开单密钥鉴权；更推荐通过 <code>AUTH_CALLBACK_URL</code> 把鉴权决策委托给你自己的鉴权服务（实现见第 5 节）。需要租户隔离或 body 级校验时，再叠加业务网关/控制面代理。同时关注 CubeAPI 读写限流与 CubeMaster 的 Presign 并发上限（32，超限 <code>429</code>）。TLS 方面：</p>
                 <ul>
                     <li><strong>CubeMaster 与 CubeAPI 不做 TLS 终止。</strong>如需对外 TLS，请将其置于 cube-proxy 或独立反向代理之后。</li>
                     <li><strong>Cubelet gRPC 为明文传输。</strong>请依靠网络层隔离（绑定地址或防火墙）加以保护。</li>
@@ -803,7 +882,12 @@ sudo ufw enable</code></pre>
                     <li><span class="check">✓</span> 敏感密钥只放在规则 <code>inject.secret</code> 里，<strong>不要</strong>写进沙箱环境变量或镜像</li>
                     <li><span class="check">✓</span> 审计日志接 SIEM / SOC 大盘，并确认 <code>security_event</code> 与 <code>tls_handshake</code> 也被采集</li>
                     <li><span class="check">✓</span> 启用 Auth Callback，并在回调里<strong>同时</strong>校验 <code>X-Request-Path</code> 与 <code>X-Request-Method</code></li>
+                    <li><span class="check">✓</span> 至少设置 <code>CUBE_API_KEY</code> 单密钥模式；但要清楚它只是「一个密钥全放通」，不能替代细粒度授权</li>
                     <li><span class="check">✓</span> 只读凭证与完全访问凭证分开管理，只读凭证只放行 <code>GET</code> / <code>HEAD</code></li>
+                    <li><span class="check">✓</span> 多租户场景在业务网关/控制面代理做租户映射与 body 校验；回调看不到 body，不能限制 <code>volumeMounts</code>/<code>private_data</code>/卷内子路径</li>
+                    <li><span class="check">✓</span> 保持 CubeMaster 仅内网可达；不要让租户绕过网关直连无鉴权的 <code>8089</code></li>
+                    <li><span class="check">✓</span> 不需要宿主机端口端点查询时关闭 <code>CUBE_API_ALLOW_GET_HOST_PORT</code></li>
+                    <li><span class="check">✓</span> 按部署配置规划 CubeAPI 读写限流与 CubeMaster Presign 并发（上限 32，超限 <code>429</code>），不要写死默认阈值</li>
                     <li><span class="check">✓</span> 管理类服务（8089 / 3000 / 9999 / 9998 / 12088）绑定内网 IP <strong>且</strong>配置防火墙白名单（纵深防御）</li>
                     <li><span class="check">✓</span> 用防火墙把 MinIO S3（<code>9000</code>）限制在内网，公网只暴露 cube-proxy 的 80 / 443</li>
                     <li><span class="check">✓</span> 替换 <code>env.example</code> 中全部示例凭据，尤其是 <code>E2B_API_KEY=e2b_000000</code></li>
@@ -825,11 +909,16 @@ sudo ufw enable</code></pre>
                             <tr><td>改 <code>CUBE_API_BIND</code> 忘了 <code>CUBE_API_HEALTH_ADDR</code></td><td>健康检查指向旧地址失败</td><td>两者同步修改</td></tr>
                             <tr><td>MinIO S3 绑到 <code>127.0.0.1</code></td><td>S3 卷挂载与组件下载一起挂掉，建沙箱失败</td><td>发布在节点 IP，用防火墙限内网</td></tr>
                             <tr><td>回调服务高延迟 / 不稳定</td><td>每个 API 请求都在等，可用性被拖垮</td><td>低延迟 + 高可用，明确 fail-closed 策略</td></tr>
+                            <tr><td>只设 <code>CUBE_API_KEY</code> 就以为能做租户隔离</td><td>一个密钥全放通，无法区分路径 / 方法 / 租户</td><td>用回调做粗粒度授权，多租户上业务网关</td></tr>
+                            <tr><td>让回调校验 body 里的 <code>volumeMounts</code> / <code>private_data</code></td><td>回调看不到 body，这些参数实际不受控</td><td>在业务网关/控制面代理校验，CubeMaster 仅内网</td></tr>
+                            <tr><td>关闭 <code>CUBE_API_ALLOW_GET_HOST_PORT</code> 后仍调用 <code>get_exposed_port_endpoint</code></td><td>端口端点查询失败</td><td>确认开关状态，或改走运维渠道获取端点</td></tr>
+                            <tr><td>忽略 <code>429</code> / 写死限流默认值</td><td>Presign 超 32 或 API 超阈值被限流，引发重试风暴</td><td>以部署配置为准，控制并发并做退避重试</td></tr>
+                            <tr><td>以为 S3 预签名 <code>content-url</code> 能限制卷内路径</td><td>拿到 URL 即可访问整个卷</td><td>只按卷授权；敏感数据拆卷</td></tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="tip"><strong>记忆口诀：</strong>出站看 L7（过滤 + 注入 + 审计），入站看回调（路径 + 方法），端口看绑定（内网 IP + 白名单），传输看 TLS（生产证书 + 反向代理）。四层各管一段，谁也别指望别人兜底。</div>
+                <div class="tip"><strong>记忆口诀：</strong>出站看 L7（过滤 + 注入 + 审计），入站看鉴权（回调或单密钥，回调优先），端口看绑定（内网 IP + 白名单），传输看 TLS（生产证书 + 反向代理）；多租户上网关，Presign 看 32/429。各层各管一段，谁也别指望别人兜底。</div>
             </section>
 
             <!-- ================= 9. 记忆与自测 ================= -->
@@ -842,10 +931,15 @@ sudo ufw enable</code></pre>
                     <div class="memory-card"><b>通配语义</b><code>*.example.com</code> 命中任意层子域，但<strong>不命中</strong> apex。</div>
                     <div class="memory-card"><b>凭证注入</b>密钥只在规则里；inject 仅 <code>allow=true</code> 生效；优先 <code>scheme="https"</code>。</div>
                     <div class="memory-card"><b>审计落盘</b><code>/data/log/cube-egress/access.jsonl</code>，每行一条 JSON；secret 写日志前被脱敏。</div>
-                    <div class="memory-card"><b>鉴权开关</b><code>AUTH_CALLBACK_URL</code>（或 <code>--auth-callback-url</code>）；不设就是全放通。</div>
+                    <div class="memory-card"><b>鉴权三模式</b>默认全放通；<code>AUTH_CALLBACK_URL</code> 外部回调；只设 <code>CUBE_API_KEY</code> 本地单密钥。两者都设时<strong>回调优先</strong>。</div>
+                    <div class="memory-card"><b>单密钥 / Bearer 优先</b><code>CUBE_API_KEY</code> 是一个密钥全放通；<code>Authorization: Bearer</code> 优先于 <code>X-API-Key</code>；官方 e2b Python SDK 硬编码 <code>e2b.cloud</code>，要用 <code>cubesandbox</code> SDK。</div>
                     <div class="memory-card"><b>回调四 header</b><code>Authorization</code> / <code>X-API-Key</code> / <code>X-Request-Path</code> / <code>X-Request-Method</code>。</div>
-                    <div class="memory-card"><b>错误码</b>无凭证 <code>401</code>；回调非 200 <code>401</code>；回调不可达 <code>500</code>。</div>
-                    <div class="memory-card"><b>默认凭据</b><code>E2B_API_KEY=e2b_000000</code> 等于无鉴权，公网必须换。</div>
+                    <div class="memory-card"><b>回调看不到 body</b>只能按路径 + 方法授权；无法校验 <code>volumeMounts</code>/<code>private_data</code>/卷内子路径；S3 预签名仅卷级；<code>GET /volumes</code> 不按租户过滤。</div>
+                    <div class="memory-card"><b>多租户边界</b>业务网关或控制面代理做租户映射 + body 校验；CubeMaster 仅内网可达。</div>
+                    <div class="memory-card"><b>GET_HOST_PORT 开关</b><code>CUBE_API_ALLOW_GET_HOST_PORT</code> 控制宿主机端口端点查询；关闭后 <code>get_exposed_port_endpoint</code> 不可用；默认值以部署配置为准。</div>
+                    <div class="memory-card"><b>Presign 32/429</b>CubeMaster 同时最多执行 32 个 Presign，超限 <code>429</code>；CubeAPI 读/写限流阈值独立配置，默认值以部署配置为准。</div>
+                    <div class="memory-card"><b>错误码</b>无凭证 <code>401</code>；回调非 200 <code>401</code>；回调不可达 <code>500</code>；Presign 超限 <code>429</code>。</div>
+                    <div class="memory-card"><b>默认凭据</b><code>E2B_API_KEY=e2b_000000</code> 等于无鉴权；<code>CUBE_API_KEY</code> 也要用高强度随机值。</div>
                 </div>
 
                 <div class="quiz">
@@ -861,6 +955,14 @@ sudo ufw enable</code></pre>
                     <details>
                         <summary>3. 你把 <code>CUBEMASTER_HTTP_BIND</code> 和 Cubelet 的 <code>tcp_address</code> 都设成了 <code>127.0.0.1</code>，结果多机集群直接不可用。正确做法是什么？</summary>
                         <p>多机部署中，compute 节点需要经内网/外网 IP 访问控制节点的 CubeMaster（<code>8089</code>），控制节点需要经 <code>tcp_address</code>（<code>9999</code>）访问各 compute 节点的 Cubelet。绑 <code>127.0.0.1</code> 会切断这两条路径。应改为绑定<strong>内网 IP</strong>（如 <code>10.0.0.11</code>）并保留多机端口可达性；只有单机一体化、无 compute 节点时才可绑回环。同时改 <code>CUBE_API_BIND</code> 要同步改 <code>CUBE_API_HEALTH_ADDR</code>。</p>
+                    </details>
+                    <details>
+                        <summary>4. 同时设置了 <code>AUTH_CALLBACK_URL</code> 和 <code>CUBE_API_KEY</code>，客户端又同时带了 <code>Authorization: Bearer</code> 和 <code>X-API-Key</code>。实际走哪条路径？回调收到哪个凭证？</summary>
+                        <p>走<strong>外部回调</strong>：<code>AUTH_CALLBACK_URL</code> 优先于 <code>CUBE_API_KEY</code> 的本地比对。凭证提取时 <code>Authorization: Bearer</code> 优先于 <code>X-API-Key</code>，所以回调收到的是 Bearer 对应的 token；<code>X-API-Key</code> 不会被采用。单密钥模式只在没有回调地址时生效。</p>
+                    </details>
+                    <details>
+                        <summary>5. 想在回调里限制 <code>volumeMounts</code>、<code>private_data</code> 和卷内子路径，能做到吗？多租户应该怎么做？</summary>
+                        <p>不能。回调只能看到 Header，<strong>看不到请求体</strong>，因此无法检查这些 body 参数；S3 预签名 <code>content-url</code> 也只能做到卷级鉴权，<code>GET /volumes</code> 也不能按租户过滤。完整多租户应在业务网关或控制面代理完成租户映射、body 校验与卷路径约束，再把请求转发给 CubeAPI，并保持 CubeMaster 仅内网可达。</p>
                     </details>
                 </div>
             </section>

@@ -95,11 +95,11 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 12 章</span>
                 <h1>管理工具与集群运维</h1>
-                <p>本章覆盖日常运维最常用的五类工具，以及节点、服务、调度、存储与 Redis 的运维动作。学完后，你可以独立完成集群健康检查、节点扩缩容、日志定位和调度排障。</p>
+                <p>本章覆盖日常运维最常用的五类工具，以及节点生命周期、故障迁移、Cubelet 状态持久化、调度、控制面 / 数据面高可用、K8s 滚动升级与 Redis 的运维动作。学完后，你可以独立完成集群健康检查、节点扩缩容、故障下线、日志定位和调度排障。</p>
                 <div class="page-meta">
-                    <span>📖 预计 55 分钟</span>
+                    <span>📖 预计 75 分钟</span>
                     <span>🎯 难度：进阶</span>
-                    <span>🧩 覆盖 9 个官方页面</span>
+                    <span>🧩 覆盖 12 个官方页面</span>
                 </div>
             </div>
 
@@ -111,16 +111,19 @@
                     <li><a href="#cli">3. CLI 工具速查</a></li>
                     <li><a href="#node-identity">4. 节点身份与动态 IP 跟随</a></li>
                     <li><a href="#node-groups">5. 节点分组、机型与标签</a></li>
-                    <li><a href="#node-lifecycle">6. 节点扩容、隔离与删除</a></li>
-                    <li><a href="#services">7. 服务管理与重启</a></li>
+                    <li><a href="#node-lifecycle">6. 节点扩容、隔离、排空与删除</a></li>
+                    <li><a href="#services">7. 服务管理与 Cubelet 状态持久化</a></li>
                     <li><a href="#logs">8. 日志、轮转与诊断</a></li>
                     <li><a href="#scheduler">9. 调度器配置与调度流程</a></li>
                     <li><a href="#scheduler-plugin">10. 可扩展调度插件</a></li>
-                    <li><a href="#soft-delete">11. 软删除墓碑清理</a></li>
-                    <li><a href="#multiversion">12. 组件多版本</a></li>
-                    <li><a href="#redis-cluster">13. Redis Cluster 部署与迁移</a></li>
-                    <li><a href="#pitfalls">14. 易错点与最佳实践</a></li>
-                    <li><a href="#memory">15. 记忆卡片与自测</a></li>
+                    <li><a href="#control-plane-ha">11. 控制面高可用</a></li>
+                    <li><a href="#data-plane-ha">12. 数据面高可用</a></li>
+                    <li><a href="#k8s-rollout">13. K8s 节点升级与滚动</a></li>
+                    <li><a href="#soft-delete">14. 软删除墓碑清理</a></li>
+                    <li><a href="#multiversion">15. 组件多版本</a></li>
+                    <li><a href="#redis-cluster">16. Redis Cluster 部署与迁移</a></li>
+                    <li><a href="#pitfalls">17. 易错点与最佳实践</a></li>
+                    <li><a href="#memory">18. 记忆卡片与自测</a></li>
                 </ul>
             </div>
 
@@ -130,7 +133,7 @@
                 <div class="decision">
                     <div class="decision-card"><span class="badge badge-primary">看集群</span><h4>WebUI（:12088）</h4><p>用浏览器看指标、创建沙箱、管理模板与 API Key。适合人眼观察和点选操作。</p></div>
                     <div class="decision-card"><span class="badge badge-teal">集群级</span><h4>cubemastercli（:8089）</h4><p>查所有 sandbox、模板元数据、模板 redo / merge、销毁 sandbox。跨节点操作优先用它。</p></div>
-                    <div class="decision-card"><span class="badge badge-violet">节点管理</span><h4>cubeopscli（:3010）</h4><p>节点列表、隔离 / 取消隔离、删除节点、机型与标签。节点注册由 Cubelet 自动完成。</p></div>
+                    <div class="decision-card"><span class="badge badge-violet">节点管理</span><h4>cubeopscli（:3010）</h4><p>节点列表、隔离 / 取消隔离、排空 / 故障下线、恢复、删除节点、机型与标签。节点注册由 Cubelet 自动完成。</p></div>
                     <div class="decision-card"><span class="badge badge-warning">单节点</span><h4>cubecli</h4><p>在计算节点本地查 sandbox、进容器、看日志、清孤儿存储、看 tap 状态。</p></div>
                     <div class="decision-card"><span class="badge badge-danger">Guest 内</span><h4>cube-runtime login</h4><p>通过 hybrid-vsock 进 guest debug console，排查 guest 内核、网络、agent 与挂载。</p></div>
                 </div>
@@ -171,7 +174,7 @@
                         <tbody>
                             <tr><td>WebUI</td><td>控制节点 nginx 容器（浏览器访问）</td><td>CubeAPI 同源 <code>/cubeapi/v1</code>，<code>:12088</code></td><td>概览、沙箱、模板、节点、版本矩阵、API Key</td><td>批量脚本、底层排障</td></tr>
                             <tr><td><code>cubemastercli</code></td><td>控制节点、跳板机、任意可达 CubeMaster 的机器</td><td>CubeMaster HTTP API <code>:8089</code></td><td>集群级 sandbox、模板、快照、volume 运维</td><td>节点注册与隔离（用 <code>cubeopscli</code>）</td></tr>
-                            <tr><td><code>cubeopscli</code></td><td>控制节点、跳板机、任意可达 CubeOps 的机器</td><td>CubeOps HTTP API <code>:3010</code></td><td>节点列表、隔离 / 取消隔离、删除节点、机型、标签</td><td>进入容器或 guest</td></tr>
+                            <tr><td><code>cubeopscli</code></td><td>控制节点、跳板机、任意可达 CubeOps 的机器</td><td>CubeOps HTTP API <code>:3010</code></td><td>节点列表、隔离 / 取消隔离、排空 / 故障下线、恢复、删除节点、机型、标签</td><td>进入容器或 guest</td></tr>
                             <tr><td><code>cubecli</code></td><td>运行 Cubelet 与 containerd 的计算节点</td><td>本地 Cubelet / containerd 状态</td><td>单节点 sandbox、容器 shell、日志、存储清理、tap</td><td>集群级调度与跨节点操作</td></tr>
                             <tr><td><code>cube-runtime</code></td><td>承载目标 sandbox MVM 的计算节点</td><td>本地 CubeShim hybrid-vsock / debug console <code>:1026</code></td><td>登录 guest MVM、底层 VM snapshot 辅助操作</td><td>日常模板 / 快照操作（优先 <code>cubemastercli</code>）</td></tr>
                         </tbody>
@@ -321,17 +324,25 @@ cubemastercli --address &lt;cubemaster-host&gt; --port 8089 cubebox destroy &lt;
 cubeopscli --address &lt;cubeops-host&gt; --port 3010 node list
 cubeopscli --address &lt;cubeops-host&gt; --port 3010 node list --hostid &lt;node_id&gt;
 
-<span class="c"># 隔离 / 取消隔离 / 删除</span>
+<span class="c"># 隔离 / 取消隔离 / 删除（删除支持 --dry-run）</span>
 cubeopscli --address &lt;cubeops-host&gt; --port 3010 node isolate &lt;node-id&gt;
 cubeopscli --address &lt;cubeops-host&gt; --port 3010 node unisolate &lt;node-id&gt;
+cubeopscli --address &lt;cubeops-host&gt; --port 3010 node delete &lt;node-id&gt; --dry-run
 cubeopscli --address &lt;cubeops-host&gt; --port 3010 node delete &lt;node-id&gt;
 cubeopscli --address &lt;cubeops-host&gt; --port 3010 node rm --force &lt;node-id&gt;
+
+<span class="c"># 故障下线与恢复：mark-down → evacuate → destroy-sandboxes → recover</span>
+cubeopscli --address &lt;cubeops-host&gt; --port 3010 node mark-down &lt;node-id&gt;
+cubeopscli --address &lt;cubeops-host&gt; --port 3010 node evacuate &lt;node-id&gt; --dry-run
+cubeopscli --address &lt;cubeops-host&gt; --port 3010 node evacuate &lt;node-id&gt; --confirm-host-down
+cubeopscli --address &lt;cubeops-host&gt; --port 3010 node destroy-sandboxes &lt;node-id&gt;
+cubeopscli --address &lt;cubeops-host&gt; --port 3010 node recover &lt;node-id&gt;
 
 <span class="c"># 版本信息</span>
 cubeopscli --version
 cubeopscli version
 cubeopscli version --versiononly</code></pre>
-                <p><code>delete</code> 的别名是 <code>rm</code>。删除节点要求节点<strong>已隔离且无沙箱</strong>；批量删除时单个节点失败不会中断后续节点，命令最终返回非零退出码。<code>--force</code> 可在无法校验沙箱清单时强制删除，但仍要求先隔离。</p>
+                <p><code>delete</code> 的别名是 <code>rm</code>。删除节点要求节点<strong>已隔离且无沙箱</strong>，支持 <code>--dry-run</code> 预演；批量删除时单个节点失败不会中断后续节点，命令最终返回非零退出码。<code>--force</code> 仅在节点不可达、无法校验沙箱清单时应急使用，<strong>不会绕过</strong>“先隔离 / 无残余沙箱”的要求。</p>
 
                 <h3>cubecli：计算节点本地工具</h3>
                 <pre><code>cubecli --help
@@ -378,6 +389,12 @@ cube-runtime login &lt;sandbox-id&gt; --port 1026 --timeout 10</code></pre>
                             <tr><td>销毁 sandbox</td><td><code>cubemastercli ... cubebox destroy &lt;sandbox-id&gt;</code></td></tr>
                             <tr><td>节点列表</td><td><code>cubeopscli --address &lt;host&gt; --port 3010 node list</code></td></tr>
                             <tr><td>隔离 / 取消隔离</td><td><code>cubeopscli ... node isolate &lt;node-id&gt;</code> / <code>node unisolate &lt;node-id&gt;</code></td></tr>
+                            <tr><td>标记节点 down</td><td><code>cubeopscli ... node mark-down &lt;node-id&gt;</code></td></tr>
+                            <tr><td>预演故障迁移</td><td><code>cubeopscli ... node evacuate &lt;node-id&gt; --dry-run</code></td></tr>
+                            <tr><td>确认断电 / 断网后迁出</td><td><code>cubeopscli ... node evacuate &lt;node-id&gt; --confirm-host-down</code></td></tr>
+                            <tr><td>销毁节点残余沙箱</td><td><code>cubeopscli ... node destroy-sandboxes &lt;node-id&gt;</code></td></tr>
+                            <tr><td>恢复 down 节点</td><td><code>cubeopscli ... node recover &lt;node-id&gt;</code></td></tr>
+                            <tr><td>删除节点（预演）</td><td><code>cubeopscli ... node rm &lt;node-id&gt; --dry-run</code></td></tr>
                             <tr><td>删除节点</td><td><code>cubeopscli ... node rm &lt;node-id&gt;</code></td></tr>
                             <tr><td>本机 sandbox</td><td><code>cubecli cubebox ls</code></td></tr>
                             <tr><td>sandbox 日志</td><td><code>cubecli logs &lt;sandbox-id&gt;</code></td></tr>
@@ -445,24 +462,26 @@ cube-runtime login &lt;sandbox-id&gt; --port 1026 --timeout 10</code></pre>
 
             <section class="concept-section" id="node-groups">
                 <h2><span class="section-num">5</span>节点分组、机型与标签</h2>
-                <p>沙箱的跨机恢复要求源节点和目标节点的 CPU 与 Kernel 完全一致。三个概念容易混淆，先记住一句话：<strong>节点分组是“自动识别出的同类机器”，机型是“人为声明可以互相恢复的一组节点”，标签是“自由格式的记录”。</strong></p>
+                <p>沙箱的跨机内存恢复默认要求源节点和目标节点的 CPU 与 Kernel 完全一致；绑定机型后只放宽<strong>宿主内核的小版本差异</strong>，CPU 身份始终是硬门禁。三个概念容易混淆，先记住一句话：<strong>节点分组是“自动识别出的同类机器”，机型是“人为声明可以互相恢复的一组节点”，标签是“自由格式的记录”。</strong></p>
 
                 <h3>节点分组</h3>
                 <p>系统按 CPU 与内核特征自动归类节点。查看集群的节点类别及每组成员：</p>
                 <pre><code>cubeopscli node groups</code></pre>
                 <p>输出示例（默认精简显示：组名、CPU 信息、成员数量和成员列表）：</p>
                 <pre><code>GROUP    CPU_VENDOR     CPU_MODEL             COUNT  NODES
-type-1   GenuineIntel   Intel(R) Xeon(R) ...  3      node-1,node-2,node-3
-type-2   AMD            AMD EPYC 7B13 ...     2      node-4,node-5(cordoned)</code></pre>
+type-1   GenuineIntel   Intel(R) Xeon(R) ...  3      node-1,node-2,node-3(down)
+type-2   AMD            AMD EPYC 7B13 ...     2      node-4,node-5(cordoned)
+type-3   GenuineIntel   Intel(R) Xeon(R) ...  1      node-6(tainted)
+unknown  —              —                     1      node-7</code></pre>
                 <ul>
-                    <li>同组节点之间可以互相跨机恢复内存快照，不同组之间不可以。</li>
+                    <li>同组节点之间可以互相跨机恢复内存快照，不同组之间不可以；节点状态标记直接跟在成员名后。</li>
                     <li>构建共享存储后端的模板、执行跨机恢复、规划宿主内核滚动升级之前，都可以先用该命令确认集群里混用了几种节点类型。</li>
                 </ul>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>标记</th><th>含义</th></tr></thead>
                         <tbody>
-                            <tr><td><code>(down)</code></td><td>节点不健康</td></tr>
+                            <tr><td><code>(down)</code></td><td>不健康：心跳超时，或已被人工 <code>mark-down</code></td></tr>
                             <tr><td><code>(cordoned)</code></td><td>已隔离（停止调度）</td></tr>
                             <tr><td><code>(tainted)</code></td><td>宿主机 KVM 模块带有可疑污染标志</td></tr>
                             <tr><td><code>unknown</code> 组</td><td>未上报 <code>cpuid_hash</code> / <code>host_kernel_release</code>（例如旧版本 Cubelet 未采集）。类别无法确认，跨机恢复对其按失败处理</td></tr>
@@ -471,18 +490,19 @@ type-2   AMD            AMD EPYC 7B13 ...     2      node-4,node-5(cordoned)</co
                 </div>
 
                 <h3>机型配置</h3>
-                <p>机型用于声明一组可以互相恢复内存快照的节点。默认规则要求源、目标节点 CPU 相同<strong>且</strong>宿主内核版本完全一致；宿主内核滚动升级之后，同一批机器的内核小版本常常不一致，本可以互相恢复的机器因此被挡在门外。把这组机器绑定到同一个机型，即可豁免内核一致性要求：</p>
+                <p>机型用于声明一组可以互相恢复内存快照的节点。默认规则要求源、目标节点 CPU 相同<strong>且</strong>宿主内核版本完全一致；宿主内核滚动升级之后，同一批机器的内核小版本常常不一致，本可以互相恢复的机器因此被挡在门外。把这组机器绑定到同一个机型，即可豁免<strong>宿主内核的小版本差异</strong>：</p>
                 <ul>
                     <li>在 WebUI 的“节点 → 机型管理”或用 <code>cubeopscli machine-type</code> 创建机型，并把节点绑定到机型上；</li>
                     <li>绑定后的节点会带上标签 <code>cube.cubesandbox.io/machine-type=&lt;机型名&gt;</code>，没有该标签就是未绑定；</li>
-                    <li>机型只放宽内核比较，<strong>CPU 仍必须相同</strong>。</li>
+                    <li>机型<strong>只放宽内核小版本比较</strong>，<code>cpuid_hash</code> 仍必须一致——CPU 不同，绑定同一机型也不能跨机恢复；</li>
+                    <li>未绑定机型的节点没有任何豁免：CPU 与内核必须完全一致。</li>
                 </ul>
                 <div class="table-wrap">
                     <table class="comparison-table">
-                        <thead><tr><th>源节点</th><th>目标节点须满足</th></tr></thead>
+                        <thead><tr><th>源节点</th><th>目标节点须满足</th><th>说明</th></tr></thead>
                         <tbody>
-                            <tr><td>未绑定机型</td><td><code>cpuid_hash</code> 和 <code>host_kernel_release</code> 都相等（不变）</td></tr>
-                            <tr><td>绑定机型 <code>&lt;T&gt;</code></td><td>同为机型 <code>&lt;T&gt;</code> 且 <code>cpuid_hash</code> 相同；不再比较宿主内核</td></tr>
+                            <tr><td>未绑定机型</td><td><code>cpuid_hash</code> 和 <code>host_kernel_release</code> 都相等</td><td>CPU 与内核完全一致，没有例外</td></tr>
+                            <tr><td>绑定机型 <code>&lt;T&gt;</code></td><td>同为机型 <code>&lt;T&gt;</code> 且 <code>cpuid_hash</code> 相同；宿主内核的小版本差异被豁免</td><td>机型豁免的是内核小版本，不是 CPU</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -506,7 +526,8 @@ cubeopscli node list --unassigned-machine-type
 
 <span class="c"># 删除仍绑定节点的机型需要 --unbind</span>
 cubeopscli machine-type delete intel-oc9-k66 --unbind</code></pre>
-                <p>以上命令同样可以写成 <code>cubeopscli node machine-type …</code>。一个机型里混入多种 CPU 时只会得到告警——这些节点之间依然无法跨机恢复。给一组原本可互相恢复的节点启用机型时，要<strong>整组一起绑定</strong>；未绑定节点即使 CPU、内核一致也会被排除。</p>
+                <p>以上命令同样可以写成 <code>cubeopscli node machine-type …</code>。给一组原本可互相恢复的节点启用机型时，要<strong>整组一起绑定</strong>：未绑定节点即使 CPU、内核与机型成员完全一致，也会被排除在该机型的恢复之外。</p>
+                <div class="warning"><strong>两个容易误解的边界：</strong>一个机型里混入多种 CPU 时，<code>machine-type get</code> 只会给出告警，但这些 CPU 不同的节点之间<strong>依然无法跨机恢复</strong>；删除仍绑定节点的机型必须带 <code>--unbind</code>，否则命令会被拒绝。</div>
 
                 <h3>节点标签</h3>
                 <pre><code>cubeopscli node label list node-1
@@ -517,8 +538,8 @@ cubeopscli node label delete node-1 team</code></pre>
             </section>
 
             <section class="concept-section" id="node-lifecycle">
-                <h2><span class="section-num">6</span>节点扩容、隔离与删除</h2>
-                <p>节点没有单独的 <code>node add</code> 命令：<strong>计算节点服务启动后会自动完成注册</strong>。真正需要人工介入的是扩容后的模板分发、隔离、清空与删除。先看完整生命周期：</p>
+                <h2><span class="section-num">6</span>节点扩容、隔离、排空与删除</h2>
+                <p>节点没有单独的 <code>node add</code> 命令：<strong>计算节点服务启动后会自动完成注册</strong>。真正需要人工介入的是扩容后的模板分发、隔离、排空、清空与删除。先看完整生命周期：</p>
                 <div class="state-machine">
                     <span class="state pending">未注册</span>
                     <span class="diagram-arrow">→</span>
@@ -528,7 +549,19 @@ cubeopscli node label delete node-1 team</code></pre>
                     <span class="diagram-arrow">→</span>
                     <span class="state dead">已删除</span>
                 </div>
-                <p>其中“Ready → cordoned”可逆（<code>unisolate</code> 回到 Ready）；“cordoned → 已删除”不可逆，但也不是永久禁止注册——如果 Cubelet 仍在运行或再次启动，它可以使用相同节点 ID 重新注册为新节点记录。</p>
+                <div class="state-machine">
+                    <span class="state running">Ready</span>
+                    <span class="diagram-arrow">— mark-down →</span>
+                    <span class="state dead">down</span>
+                    <span class="diagram-arrow">— recover →</span>
+                    <span class="state running">Ready</span>
+                </div>
+                <div class="state-machine">
+                    <span class="state dead">down</span>
+                    <span class="diagram-arrow">— evacuate / destroy →</span>
+                    <span class="state dead">已删除</span>
+                </div>
+                <p>其中“Ready ↔ cordoned”可逆（<code>isolate</code> / <code>unisolate</code>）；“cordoned → 已删除”不可逆，但也不是永久禁止注册——如果 Cubelet 仍在运行或再次启动，它可以使用相同节点 ID 重新注册为新节点记录。<code>mark-down</code> 则是人工把节点声明为 <code>down</code>（宿主机永久故障），此后不再依赖心跳自动恢复；修复后必须显式 <code>node recover</code>，如果节点同时还处于 cordoned，再执行 <code>node unisolate</code>；down 节点上的沙箱要先排空或销毁。</p>
 
                 <h3>增加节点</h3>
                 <ol>
@@ -572,8 +605,60 @@ curl -X DELETE "http://127.0.0.1:3010/api/v1/nodes/&lt;node_id&gt;/isolation" \
   -H "Authorization: Bearer $TOKEN"</code></pre>
                 <div class="warning"><strong>隔离不等于清空节点：</strong>隔离不会驱逐已有沙箱。执行会中断进程或网络的维护操作前，需要先隔离节点，再主动销毁该节点上的沙箱。进行破坏性维护前，建议至少等待 <strong>60 秒</strong>，让正在进行的调度和创建窗口结束。</div>
 
+                <h3>节点排空与故障迁移</h3>
+                <p>宿主机断电、断网、磁盘或主板损坏时，运行中的 MicroVM <strong>无法无感热迁移</strong>。v0.9.0 的故障迁移是“先声明 down，再把可迁移的沙箱放到健康节点上<strong>冷启动重建</strong>”，内存中的进程状态不会恢复。整条链路如下：</p>
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>1. 判定故障</b>：心跳 15 秒超时，或现场确认宿主机已断电 / 断网。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>2. mark-down</b>：<code>node mark-down</code> 把节点置为 down，调度器不再选择它。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>3. dry-run</b>：<code>node evacuate --dry-run</code> 列出可迁 / 不可迁沙箱，不做任何变更。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>4. 确认并迁出</b>：确认源机断电 / 断网后执行 <code>--confirm-host-down</code>，可迁沙箱在其它节点冷启动。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>5. 清残余</b>：<code>node destroy-sandboxes</code> 销毁无法迁出的沙箱。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>6. 收尾</b>：修复后 <code>node recover</code>（如仍隔离再 <code>unisolate</code>）；确认退役则 <code>node rm</code>。</div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="cmd-table">
+                        <thead><tr><th>命令</th><th>作用</th><th>关键前提</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>cubeopscli node mark-down &lt;node-id&gt;</code></td><td>把节点标记为 down，停止调度并进入故障处理流程</td><td>宿主机已判定永久故障，而不是短暂抖动</td></tr>
+                            <tr><td><code>cubeopscli node evacuate &lt;node-id&gt; --dry-run</code></td><td>预演：列出会被迁出 / 跳过的沙箱</td><td>任何破坏性操作前都先跑</td></tr>
+                            <tr><td><code>cubeopscli node evacuate &lt;node-id&gt; --confirm-host-down</code></td><td>在其它节点冷启动重建可迁移沙箱</td><td>必须确认源宿主机已断电 / 断网；不恢复内存</td></tr>
+                            <tr><td><code>cubeopscli node destroy-sandboxes &lt;node-id&gt;</code></td><td>销毁源节点上残余的、无法迁出的沙箱</td><td>不可逆；先确认清单</td></tr>
+                            <tr><td><code>cubeopscli node recover &lt;node-id&gt;</code></td><td>清除 down 状态；若节点仍处于 cordoned，继续执行 unisolate</td><td>节点已修复并重新注册</td></tr>
+                            <tr><td><code>cubeopscli node unisolate &lt;node-id&gt;</code></td><td>取消 cordoned 隔离</td><td>只针对隔离，不处理 down</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4>哪些沙箱会被迁出</h4>
+                <ul>
+                    <li><strong>会迁出</strong>：运行中的沙箱，存储后端为 <code>cubestor</code> 或 <code>jfs</code>，<code>restartPolicy</code> 非 <code>Never</code>，且没有 host-mount；</li>
+                    <li><strong>会跳过</strong>：<code>xfs</code> 本地盘、<code>restartPolicy=Never</code>、host-mount、已暂停（paused）的沙箱；</li>
+                    <li><strong>不要求 CPU / 内核一致</strong>：evacuate 是冷启动重建，不走内存快照恢复门禁；这与跨机 Resume 的 CPU 哈希 / 内核 / <code>remote_status=ready</code> 要求不同（见第 5 节与第 12 节）。</li>
+                </ul>
+                <div class="danger"><strong><code>--confirm-host-down</code> 是防误触开关：</strong>只在确认源宿主机已<strong>断电或断网、不会再运行同一沙箱</strong>后才加。源机仍在线时执行，可能让同一沙箱在两台机器上同时运行。第一次执行先加 <code>--dry-run</code> 看清单。</div>
+
+                <h4>isolate 与 mark-down 的区别</h4>
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead><tr><th>维度</th><th><code>node isolate</code>（cordoned）</th><th><code>node mark-down</code>（down）</th></tr></thead>
+                        <tbody>
+                            <tr><td>调度</td><td>停止新调度</td><td>视为 down，停止调度</td></tr>
+                            <tr><td>心跳</td><td>继续上报，节点保持健康</td><td>不再等待心跳自动恢复</td></tr>
+                            <tr><td>已有沙箱</td><td>原样保留，不驱逐</td><td>需 evacuate 或 destroy-sandboxes 处理</td></tr>
+                            <tr><td>恢复方式</td><td><code>node unisolate</code></td><td><code>node recover</code></td></tr>
+                            <tr><td>典型场景</td><td>计划维护、灰度升级</td><td>断电、断网、硬件永久故障</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
                 <h3>删除节点</h3>
-                <p>删除节点会从 CubeOps 移除节点注册信息、状态、组件版本元数据和指标缓存。它<strong>不会</strong>停止节点进程、销毁沙箱、删除磁盘或删除 Kubernetes Node 对象。CubeOps 只允许删除已经隔离且没有沙箱的节点；删除操作本身不会隔离节点，也不会销毁节点上的负载。</p>
+                <p>删除节点会从 CubeOps 移除节点注册信息、状态、组件版本元数据和指标缓存。它<strong>不会</strong>停止节点进程、销毁沙箱、删除磁盘或删除 Kubernetes Node 对象。CubeOps 只允许删除已经隔离且没有沙箱的节点；删除操作本身不会隔离节点，也不会销毁节点上的负载。<code>node rm</code> / <code>node delete</code> 支持 <code>--dry-run</code> 预演，<code>--force</code> 仅用于应急。</p>
                 <div class="timeline">
                     <div class="timeline-item"><h4>隔离目标节点</h4><p><code>cubeopscli node isolate &lt;node_id&gt;</code>，确认 <code>SCHEDULING_DISABLED=true</code>。</p></div>
                     <div class="timeline-item"><h4>等待至少 60 秒</h4><p>让正在进行的调度和创建窗口结束。</p></div>
@@ -582,32 +667,35 @@ curl -X DELETE "http://127.0.0.1:3010/api/v1/nodes/&lt;node_id&gt;/isolation" \
                     <div class="timeline-item done"><h4>删除节点记录</h4><p><code>cubeopscli node rm &lt;node_id&gt;</code> 或调用内部 API。</p></div>
                     <div class="timeline-item done"><h4>确认节点已从列表中消失</h4><p><code>cubeopscli node list</code> 复核。</p></div>
                 </div>
-                <pre><code><span class="c"># 删除单个节点</span>
+                <pre><code><span class="c"># 删除单个节点（先预演，确认影响面）</span>
+cubeopscli node rm &lt;node_id&gt; --dry-run
 cubeopscli node rm &lt;node_id&gt;
 
 <span class="c"># rm 是 delete 的别名；支持一次删除多个节点</span>
 cubeopscli node delete &lt;node_id_1&gt; &lt;node_id_2&gt;
+cubeopscli node delete &lt;node_id_1&gt; &lt;node_id_2&gt; --dry-run
 
-<span class="c"># 计算节点不可达、无法校验沙箱清单时强制删除（仍要求先隔离）</span>
+<span class="c"># 仅应急：计算节点不可达、无法校验沙箱清单（仍要求先隔离、无残余沙箱）</span>
 cubeopscli node rm --force &lt;node_id&gt;
 
 <span class="c"># 内部 API 等价操作</span>
 curl -X DELETE "http://127.0.0.1:3010/internal/v1/nodes/&lt;node_id&gt;"
 curl -X DELETE "http://127.0.0.1:3010/internal/v1/nodes/&lt;node_id&gt;?force=true"</code></pre>
+                <div class="warning"><strong><code>--force</code> 只解决“校验不了”，不解决“没清干净”：</strong>它面向节点不可达等应急场景，<strong>不会绕过</strong>“先隔离、无残余沙箱”的前置要求，也不能替代 <code>evacuate</code> / <code>destroy-sandboxes</code>。日常删除请先 <code>--dry-run</code>，再走“隔离 → 等待 → 清空 → 删除”。</div>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>错误码</th><th>含义</th><th>处理</th></tr></thead>
                         <tbody>
                             <tr><td><code>404 Not Found</code></td><td>节点不存在</td><td>核对 <code>node_id</code> 与 CubeOps 地址</td></tr>
-                            <tr><td><code>409 Conflict</code></td><td>节点未隔离，或者仍有沙箱</td><td>先 <code>node isolate</code>，再清空沙箱</td></tr>
-                            <tr><td><code>502 Bad Gateway</code></td><td>CubeMaster 无法校验沙箱清单</td><td>恢复连接，或明确使用 <code>--force</code></td></tr>
+                            <tr><td><code>409 Conflict</code></td><td>节点未隔离，或者仍有沙箱</td><td>先 <code>node isolate</code>，再用 <code>destroy-sandboxes</code> 或 <code>evacuate</code> 清空</td></tr>
+                            <tr><td><code>502 Bad Gateway</code></td><td>CubeMaster 无法校验沙箱清单</td><td>恢复连接；仅应急时使用 <code>--force</code>，且必须先隔离、无残余沙箱</td></tr>
                         </tbody>
                     </table>
                 </div>
             </section>
 
             <section class="concept-section" id="services">
-                <h2><span class="section-num">7</span>服务管理与重启</h2>
+                <h2><span class="section-num">7</span>服务管理、重启与状态持久化</h2>
                 <p>新版一键安装会把服务注册为 systemd 单元（官方文档口径为 14 个，下表列出核心单元），并按节点角色聚合到两个 target 之下。日常运维最常做的是：改配置后重启<strong>直接读那份配置</strong>的服务。</p>
 
                 <div class="table-wrap">
@@ -719,7 +807,23 @@ sudo /root/cube-sandbox-one-click-&lt;version&gt;/down.sh
 <span class="c"># 等价命令</span>
 sudo systemctl stop cube-sandbox-control.target   <span class="c"># 控制节点</span>
 sudo systemctl stop cube-sandbox-compute.target   <span class="c"># 计算节点</span></code></pre>
-                <p><code>down.sh</code> 不会删除任何数据：MySQL / Redis 数据卷、<code>/data/cubelet</code>、<code>/data/log/...</code> 等都保留，下次 <code>start</code> 即可恢复。</p>
+                <p><code>down.sh</code> 不会删除任何数据：MySQL / Redis 数据卷、<code>/data/cubelet</code>、<code>/data/log/...</code> 等都保留，下次 <code>start</code> 即可恢复。Cubelet 的状态已持久化，重新启动后会重新接管本地沙箱；宿主机重启后，沙箱按 <code>restartPolicy</code> 原地冷重启。</p>
+
+                <h3>Cubelet 状态持久化</h3>
+                <p>v0.9.0 起，Cubelet 的本地状态目录从 <strong>tmpfs 改为持久盘</strong>。tmpfs 会随宿主机重启或服务重启丢失，节点就认不出自己的沙箱；持久化之后，Cubelet 重启或宿主机重启都能重新接管原有沙箱。存量节点的状态会在升级后首次启动时<strong>自动迁移</strong>，不需要手工拷贝或清空。</p>
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead><tr><th>操作</th><th>运行中的沙箱</th><th>新建 / 暂停</th><th>说明</th></tr></thead>
+                        <tbody>
+                            <tr><td>仅重启 Cubelet 服务</td><td>继续运行，已有连接不断</td><td>重启后数秒内不可用</td><td>从持久盘重载状态；窗口结束后恢复</td></tr>
+                            <tr><td>重启宿主机</td><td><code>restartPolicy=OnFailure</code> / <code>Always</code> 原地冷重启，保留 sandbox ID 与磁盘</td><td>节点恢复前不可用</td><td>不恢复内存；<code>Never</code> 不自动拉起</td></tr>
+                            <tr><td><code>down.sh</code> 停止整套服务</td><td>随服务栈停止</td><td>不可用</td><td>不删除数据；<code>start</code> 后按 <code>restartPolicy</code> 恢复</td></tr>
+                            <tr><td>排空 / 故障迁移</td><td>见“节点排空与故障迁移”</td><td>—</td><td>冷启动重建，不做热迁移</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="tip"><strong>为什么“重启 Cubelet”不必杀沙箱：</strong>仅重启 Cubelet 时沙箱进程仍在运行，Cubelet 从持久状态恢复映射后继续管理它们；“数秒内不能新建 / 暂停”是状态重载窗口，不是沙箱中断。宿主机重启则不同，只能按 <code>restartPolicy</code> 原地冷重启，内存状态丢失。</div>
+                <div class="warning"><strong>维护顺序仍然不变：</strong>如果维护动作会重启宿主机、containerd 或网络栈，先 <code>node isolate</code>，再按需 evacuate / destroy；不要依赖“状态持久化”来跨宿主机重启保留运行中的工作负载。</div>
 
                 <h3>CubeMaster 关键超时配置</h3>
                 <p>路径：<code>/usr/local/services/cubetoolbox/CubeMaster/conf.yaml</code>（one-click 包内来自 <code>configs/single-node/cubemaster.yaml</code>）。<code>cubelet_conf</code> 段中的主要超时字段：</p>
@@ -1131,8 +1235,219 @@ tar czf cube-diag-&lt;ts&gt;.tar.gz cube-diag-&lt;ts&gt;/</code></pre>
                 </ul>
             </section>
 
+            <div id="ha"></div>
+            <section class="concept-section" id="control-plane-ha">
+                <h2><span class="section-num">11</span>控制面高可用</h2>
+                <p>v0.9.0 起，Helm 默认把控制面组件做成 2 副本，但“副本数 = 2”<strong>不等于</strong>开箱即用的高可用：数据库、Redis、对象存储、选主与调度约束必须一起满足。先看拓扑：</p>
+
+                <div class="arch-diagram">
+                    <div class="arch-label">入口</div>
+                    <div class="arch-layer">
+                        <div class="arch-box network wide">Ingress / Service<small>按副本负载均衡</small></div>
+                    </div>
+                    <div class="arch-connector">↓</div>
+                    <div class="arch-label">控制面 · 各 2 副本</div>
+                    <div class="arch-layer">
+                        <div class="arch-box control">cube-api</div>
+                        <div class="arch-box control">cube-master</div>
+                        <div class="arch-box control">cube-templatecenter</div>
+                        <div class="arch-box control">cube-ops</div>
+                        <div class="arch-box control">cube-webui</div>
+                    </div>
+                    <div class="arch-connector">↓</div>
+                    <div class="arch-layer">
+                        <div class="arch-box compute">node-operator<small>2 副本 · Lease 选主 · 15s 切换</small></div>
+                    </div>
+                    <div class="arch-connector">↓ 外部依赖：生产必须自带 HA</div>
+                    <div class="arch-layer">
+                        <div class="arch-box data">MySQL / PostgreSQL</div>
+                        <div class="arch-box data">Redis<small>单入口 / Sentinel / Cluster</small></div>
+                        <div class="arch-box storage">S3 / COS<small>artifactStore.s3Backed</small></div>
+                    </div>
+                </div>
+
+                <h3>默认副本数与前置条件</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>组件</th><th>v0.9.0+ Helm 默认副本</th><th>要点</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>cube-api</code></td><td>2</td><td>无状态，由 Service 分发；客户端可重试</td></tr>
+                            <tr><td><code>cube-master</code></td><td>2</td><td>多副本时必须关闭本地 PVC，状态放共享数据库 / 对象存储</td></tr>
+                            <tr><td><code>cube-templatecenter</code></td><td>2</td><td>每个 Pod 需要 <strong>50Gi scratch</strong> 临时空间</td></tr>
+                            <tr><td><code>cube-ops</code></td><td>2</td><td>仓库数据在 S3，不占本地盘，可水平扩展</td></tr>
+                            <tr><td><code>cube-webui</code></td><td>2</td><td>静态前端，无状态</td></tr>
+                            <tr><td><code>node-operator</code></td><td>2</td><td>Lease 选主，主副本故障约 <strong>15 秒</strong>切换</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p><code>artifactStore.s3Backed=true</code> 是 v0.9.0+ 的默认值：模板 artifact 直接写 S3 / COS，控制面 Pod 不再依赖本地 PVC。若从旧版本的本地 PVC 升级，需要显式设置 <code>storageMigrationAck=true</code> 确认存储迁移，升级才会继续。</p>
+
+                <div class="warning"><strong>内置依赖只适合测试：</strong>Helm 内置的 MySQL、Redis、MinIO 都是<strong>单副本</strong>，任何一个挂掉都会让控制面不可写或对象存储不可用，不构成高可用。生产环境请换成外部 MySQL / PostgreSQL、外部 Redis（单入口需自身 HA，或 Sentinel / Cluster）与 S3 / COS。Redis Cluster 仅支持 IPv4、密码认证与 DB 0，详见 <a href="#redis-cluster">第 16 节</a>。</div>
+
+                <h3>部署约束与建议</h3>
+                <ul>
+                    <li><strong>master 多副本</strong>：关闭本地 PVC；否则同一个 PVC 无法被多个 Pod 同时挂载，滚动时 Pod 会卡在 Pending。</li>
+                    <li><strong>templatecenter</strong>：每个 Pod 预留 50Gi scratch，构建并发高时先扩磁盘再扩副本。</li>
+                    <li><strong>时钟同步</strong>：node-operator 依赖租约与 15 秒心跳，集群所有节点必须启用 NTP，时钟偏差要<strong>远小于 15 秒</strong>，否则可能频繁切主或误判节点失联。</li>
+                    <li><strong>副本分散</strong>：Chart 默认<strong>没有</strong> Pod 反亲和，也没有 PDB。生产环境建议补 <code>topologySpreadConstraints</code>，把同组件副本分散到不同节点 / 可用区，并为每个组件配 <code>PodDisruptionBudget</code>，避免节点维护时副本被同时驱逐。</li>
+                    <li><strong>旧 PVC 升 S3</strong>：设置 <code>storageMigrationAck=true</code> 表示已知晓并接受 artifact 从本地盘迁移到 S3；迁移完成后再用 <code>tpl merge</code> 收敛历史模板（见第 15 节）。</li>
+                </ul>
+                <pre><code>artifactStore:
+  s3Backed: true
+
+<span class="c"># 仅从旧本地 PVC 升级到 S3-backed 时显式确认</span>
+storageMigrationAck: true</code></pre>
+
+                <h3>故障切换行为</h3>
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead><tr><th>故障</th><th>预期行为</th><th>运维动作</th></tr></thead>
+                        <tbody>
+                            <tr><td>单个 <code>cube-api</code> / <code>cube-webui</code> Pod</td><td>Service 把流量交给其余副本，新请求无感</td><td>看 Pod 事件与重启计数</td></tr>
+                            <tr><td>单个 <code>cube-master</code> Pod</td><td>其余副本继续服务；在途请求可能失败</td><td>客户端重试；确认没有挂本地 PVC</td></tr>
+                            <tr><td><code>node-operator</code> 主副本</td><td>Lease 约 15 秒过期后另一副本接管，节点状态短暂延迟</td><td>核对各节点时钟同步</td></tr>
+                            <tr><td>控制面整机故障</td><td>配了 topologySpread 时副本分散，仍可服务；未配 PDB 时可能被同时驱逐</td><td>补反亲和 / topologySpread 与 PDB</td></tr>
+                            <tr><td>内置 MySQL / Redis / MinIO</td><td>单副本，故障即控制面不可写或 artifact 不可用（仅测试可接受）</td><td>换外部高可用实例</td></tr>
+                            <tr><td>Redis 主节点切换</td><td>Sentinel / Cluster 自动重定向，出现短暂错误</td><td>验证路由、生命周期与暂停恢复</td></tr>
+                            <tr><td>S3 / COS 不可用</td><td>artifact 读写失败，模板构建与沙箱创建受影响</td><td>检查对象存储、凭据与网络</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="tip"><strong>控制面 HA 的检查顺序：</strong>副本数 → 外部数据库 / Redis / 对象存储 → master 本地 PVC → 时钟同步 → topologySpread / PDB → <code>storageMigrationAck</code>。任何一项不满足，2 副本都只是“少了一个单点”，不是高可用。</div>
+            </section>
+
+            <section class="concept-section" id="data-plane-ha">
+                <h2><span class="section-num">12</span>数据面高可用</h2>
+                <p>控制面可以多副本，运行中的 MicroVM 不行：<strong>一个运行中的沙箱固定在单个计算节点上，没有无感跨机热迁移</strong>。数据面的高可用靠的是入口无状态、节点冗余、共享存储与人工故障迁移配合。</p>
+
+                <div class="arch-diagram">
+                    <div class="arch-label">入口（无状态）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box network">cube-proxy ×2<small>每 5s 写 Redis</small></div>
+                        <div class="arch-box data">Redis<small>路由注册表</small></div>
+                    </div>
+                    <div class="arch-connector">↓ NodeID → IP 每 10s 刷新</div>
+                    <div class="arch-label">计算节点（N+1）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box compute">node-A<small>Sandbox 固定</small></div>
+                        <div class="arch-box compute">node-B<small>Sandbox 固定</small></div>
+                        <div class="arch-box compute dashed">node-C<small>N+1 余量</small></div>
+                    </div>
+                    <div class="arch-connector">↓ 共享存储</div>
+                    <div class="arch-layer">
+                        <div class="arch-box storage">Cubestor / JuiceFS<small>冷启动重建的数据基础</small></div>
+                    </div>
+                </div>
+
+                <h3>cube-proxy：无状态入口</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>项</th><th>默认 / 数值</th><th>含义</th></tr></thead>
+                        <tbody>
+                            <tr><td>副本数</td><td>2</td><td>无状态，可水平扩展；故障时客户端重连存活副本</td></tr>
+                            <tr><td>代理注册心跳</td><td>每 5 秒写 Redis</td><td>报告副本存活与可路由节点</td></tr>
+                            <tr><td>本地路由缓存过期</td><td>最长约 65 秒</td><td>停止上报后，旧路由最多还能被使用约 65 秒</td></tr>
+                            <tr><td><code>NodeID</code> → IP 刷新</td><td>每 10 秒</td><td>节点换 IP 后入站流量自动跟随</td></tr>
+                            <tr><td>心跳超时标记 down</td><td>15 秒</td><td>永久故障判定；只标 down，不自动跨机驱逐</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>生产集群建议<strong>至少 3 台同 CPU 节点</strong>（同一 <code>cpuid_hash</code>），最少也要 2 台并保留 N+1 余量：单节点故障时，至少还有一台兼容节点能冷启动重建沙箱；只有 2 台且满载时，故障后没有余量，剩余节点也接不住。</p>
+
+                <h3>存储与进程重启</h3>
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead><tr><th>后端 / 模式</th><th>组件重启时的行为</th><th>对运行中沙箱</th></tr></thead>
+                        <tbody>
+                            <tr><td>Cubestor <code>nvme</code> 模式</td><td><code>cubestord</code> 重启后由内核自动重连</td><td>不中断（最多短暂 I/O 停顿）</td></tr>
+                            <tr><td>Cubestor <code>nbd</code> 模式</td><td>需要重新建立连接</td><td>会中断</td></tr>
+                            <tr><td>JuiceFS（<code>jfs</code>）</td><td>FUSE 客户端重启</td><td>该节点上的 jfs 沙箱中断</td></tr>
+                            <tr><td>XFS 本地盘</td><td>—</td><td>无法跨机 evacuate</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="warning"><strong>升级存储组件前先排空：</strong>生产优先用 <code>nvme</code>；<code>nbd</code> 与 JuiceFS FUSE 重启会中断运行中的沙箱，升级前必须隔离并 evacuate。不要用“重启一下试试”来验证数据面可用性。</div>
+
+                <h3>永久故障：标 down，不自动迁移</h3>
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>1. 15 秒心跳超时</b>：节点被标记 <code>(down)</code>，调度器停止向它调度。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>2. 不会自动跨机驱逐</b>：控制面无法确认源机是否真的停机，自动拉起可能双跑同一沙箱。</div>
+                    <div class="flow-arrow">↓ 人工确认断电 / 断网</div>
+                    <div class="flow-step"><b>3. mark-down + evacuate</b>：先 <code>--dry-run</code>，再 <code>--confirm-host-down</code>。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>4. 冷启动重建</b>：共享存储上的沙箱在兼容节点重建，保留 sandbox ID，不恢复内存。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>5. 清残余并收尾</b>：<code>destroy-sandboxes</code> 后 <code>recover</code> 或删除节点。</div>
+                </div>
+                <p>跨机<strong>恢复内存快照</strong>（不是 evacuate 冷启动）另有三项硬条件：</p>
+                <ul>
+                    <li>源、目标节点 <code>cpuid_hash</code> 一致；</li>
+                    <li>未绑定机型时 <code>host_kernel_release</code> 一致；绑定同一机型后仅豁免内核小版本差异（见 <a href="#node-groups">第 5 节</a>）；</li>
+                    <li>共享层上传完成，<code>remote_status=ready</code>；后端为 <code>cubestor</code> / <code>jfs</code>，host-mount 沙箱不能跨机。</li>
+                </ul>
+                <div class="danger"><strong>不要期待自动故障转移：</strong>运行中的 MicroVM 不能热迁移，15 秒心跳超时只负责“标记不健康”，不负责“把负载搬走”。真正的迁移是人工动作，且必须先确认源宿主机断电 / 断网。</div>
+            </section>
+
+            <section class="concept-section" id="k8s-rollout">
+                <h2><span class="section-num">13</span>K8s 节点升级与滚动</h2>
+                <p>v0.9.0 的 Helm Chart 改变了计算节点的交付与升级方式。升级前先对齐下面几项变化：</p>
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead><tr><th>变化</th><th>v0.9.0 口径</th></tr></thead>
+                        <tbody>
+                            <tr><td>计算节点工作负载</td><td>由每集群一个 DaemonSet 改为<strong>每节点一个 StatefulSet</strong> 实例</td></tr>
+                            <tr><td>网络模式</td><td>组件走 Pod Network，<code>hostNetwork</code> 默认 <code>false</code></td></tr>
+                            <tr><td>滚动升级</td><td><code>nodeRollout.enabled</code> 默认 <code>true</code>，由 Chart 逐节点 drain / 升级 / 恢复</td></tr>
+                            <tr><td>存储后端</td><td>Cubestor 默认开启；旧集群升级需设 <code>cubeCubestor.enabled=false</code></td></tr>
+                            <tr><td>旧 S3lvol</td><td><strong>v1.0.0 移除 CubeS3lvol / <code>backend=s3</code></strong>，不要在新集群继续使用</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>nodeRollout 配置</h3>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead><tr><th>字段</th><th>默认</th><th>作用</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>nodeRollout.enabled</code></td><td><code>true</code></td><td>是否启用节点滚动；<strong>只升控制面时设为 <code>false</code></strong></td></tr>
+                            <tr><td><code>nodes</code></td><td>空</td><td>显式限定要滚动的节点列表</td></tr>
+                            <tr><td><code>nodeSelector</code></td><td>空</td><td>按标签选择节点</td></tr>
+                            <tr><td><code>excludeNodes</code></td><td>空</td><td>排除不参与本次滚动的节点</td></tr>
+                            <tr><td><code>maxUnavailable</code></td><td><code>1</code></td><td>同时不可用的节点数，控制爆炸半径</td></tr>
+                            <tr><td><code>drainTimeoutSeconds</code></td><td>按集群规模设置</td><td>单节点 drain 的超时</td></tr>
+                            <tr><td><code>pauseConcurrency</code></td><td>按集群规模设置</td><td>并行暂停沙箱的并发</td></tr>
+                            <tr><td><code>resumeConcurrency</code></td><td>按集群规模设置</td><td>并行恢复沙箱的并发</td></tr>
+                            <tr><td><code>rolloutTimeoutSeconds</code></td><td>按集群规模设置</td><td>单节点滚动的总超时</td></tr>
+                            <tr><td><code>prepullTimeoutSeconds</code></td><td>按集群规模设置</td><td>预拉取升级物料的超时</td></tr>
+                            <tr><td><code>uploadPolicy</code></td><td><code>local</code></td><td>升级物料分发策略；默认 <code>local</code>，可切 <code>upload</code></td></tr>
+                            <tr><td><code>uploadTimeoutSeconds</code></td><td>按需</td><td><code>uploadPolicy=upload</code> 时的上传超时</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <pre><code>nodeRollout:
+  enabled: true          <span class="c"># 只升控制面时改为 false</span>
+  maxUnavailable: 1
+  uploadPolicy: local    <span class="c"># 或 upload，配合 uploadTimeoutSeconds</span>
+  <span class="c"># nodes / nodeSelector / excludeNodes 按需限定范围</span>
+  <span class="c"># drainTimeoutSeconds / pauseConcurrency / resumeConcurrency</span>
+  <span class="c"># rolloutTimeoutSeconds / prepullTimeoutSeconds 按集群规模设置</span></code></pre>
+                <div class="warning"><strong>不要绕过 nodeRollout 手工删 Pod：</strong>计算节点改为每节点 StatefulSet 后，Pod 重建会重置数据面网络；滚动流程负责逐节点 drain、暂停 / 恢复沙箱并控制并发，手工删除会跳过这些保护。</div>
+
+                <h3>升级顺序</h3>
+                <div class="timeline">
+                    <div class="timeline-item"><h4>备份并固定 values</h4><p>保存安装时的 <code>runtime-values.yaml</code>，确认外部数据库 / Redis / S3 可用。</p></div>
+                    <div class="timeline-item danger"><h4>≤ 0.8 升级：先清理旧节点全部沙箱</h4><p>旧版本的计算面结构不兼容新滚动流程，升级前必须清空旧节点上的全部沙箱。</p></div>
+                    <div class="timeline-item"><h4>升级控制面：先 cube-master，再 cube-api</h4><p><code>cube-api</code> 依赖 <code>cube-master</code>；顺序颠倒会让新 API 打到旧 Master。</p></div>
+                    <div class="timeline-item"><h4>滚动计算节点</h4><p>保持 <code>nodeRollout.enabled=true</code>、<code>maxUnavailable=1</code>，逐节点 drain、升级、恢复。</p></div>
+                    <div class="timeline-item done"><h4>验收</h4><p>节点回到 Ready、模板副本齐全、创建 / 暂停 / 恢复全链路通过；旧集群确认 <code>cubeCubestor.enabled=false</code>。</p></div>
+                </div>
+                <div class="info"><strong>只升控制面：</strong>把 <code>nodeRollout.enabled</code> 设为 <code>false</code>，避免 Chart 连带滚动计算节点。K8s 部署与 values 的完整说明见 <a href="k8s.html#upgrade">第 03 章升级</a> 与 <a href="k8s.html#values">关键 values</a>。</div>
+                <div class="danger"><strong>v1.0.0 的移除项：</strong>CubeS3lvol 与 <code>backend=s3</code> 将在 v1.0.0 移除；存量 s3 模板、快照与暂停沙箱不能恢复、不能原地迁移，也不能 convert，需要用 Cubestor / JuiceFS 重建。其他 <code>xfs</code> / <code>jfs</code> 模板可用 <code>tpl convert</code> / <code>snapshot convert</code> 生成 Cubestor 副本。</div>
+            </section>
+
             <section class="concept-section" id="soft-delete">
-                <h2><span class="section-num">11</span>软删除墓碑清理</h2>
+                <h2><span class="section-num">14</span>软删除墓碑清理</h2>
                 <p>CubeSandbox 在很多表上使用 GORM 的<strong>软删除</strong>：删除一行时只是把它的 <code>deleted_at</code> 列置位，GORM 随后在普通查询里把它隐藏起来。此前没有任何机制回收这些“墓碑”行，于是表会无限增长，过期的墓碑还会一直占用<strong>唯一键</strong>（即软删除 + 唯一键陷阱）。墓碑清理器（tombstone purger）就是解决这个问题的定时“看门人”。</p>
 
                 <h3>它做什么</h3>
@@ -1195,7 +1510,7 @@ tar czf cube-diag-&lt;ts&gt;.tar.gz cube-diag-&lt;ts&gt;/</code></pre>
             </section>
 
             <section class="concept-section" id="multiversion">
-                <h2><span class="section-num">12</span>组件多版本</h2>
+                <h2><span class="section-num">15</span>组件多版本</h2>
                 <p>节点上同时留着好几个版本的组件。建沙箱、恢复沙箱都按模板绑定的版本来取；本地没有，就去 CubeOps 仓库拉一份下来。这样节点把组件升到新版后，用老版本建的沙箱照样能恢复、老模板照样能调度，不会被升级连累。</p>
 
                 <div class="table-wrap">
@@ -1290,7 +1605,7 @@ tar czf cube-diag-&lt;ts&gt;.tar.gz cube-diag-&lt;ts&gt;/</code></pre>
             </section>
 
             <section class="concept-section" id="redis-cluster">
-                <h2><span class="section-num">13</span>Redis Cluster 部署与迁移</h2>
+                <h2><span class="section-num">16</span>Redis Cluster 部署与迁移</h2>
                 <p>CubeSandbox 支持用外部原生 Redis Cluster 作为 Redis 后端。单机和 Sentinel 模式不受影响。Cluster 模式下不部署内置 Redis；Master 和 TemplateCenter 的配置变更会滚动其 Pod。</p>
 
                 <h3>前置要求</h3>
@@ -1356,8 +1671,8 @@ CUBE_EXTERNAL_REDIS_DB=0</code></pre>
             </section>
 
             <section class="concept-section" id="pitfalls">
-                <h2><span class="section-num">14</span>易错点与最佳实践</h2>
-                <p>这一章的命令多、路径多，下面九条是运维现场最容易踩的坑。做任何破坏性操作前，先对照一遍。</p>
+                <h2><span class="section-num">17</span>易错点与最佳实践</h2>
+                <p>这一章的命令多、路径多，下面十三条是运维现场最容易踩的坑。做任何破坏性操作前，先对照一遍。</p>
                 <div class="warning"><strong>易错点 1：把 12088 当成 3000。</strong><code>3000</code> 是 E2B 兼容 REST API，<code>12088</code> 才是 WebUI。打开 Dashboard 用 12088，不需要额外暴露 3000。</div>
                 <div class="warning"><strong>易错点 2：去 journalctl 找业务日志。</strong>请求、调度、审计、VMM 创建过程都在 <code>/data/log/&lt;Module&gt;/</code>；journalctl 只覆盖启动期 stdout/stderr。</div>
                 <div class="warning"><strong>易错点 3：把“隔离”当成“清空”。</strong>隔离只阻止新调度，不会驱逐已有沙箱。维护前要先隔离，再主动销毁该节点上的沙箱，并等待至少 60 秒让在途调度结束。</div>
@@ -1367,6 +1682,10 @@ CUBE_EXTERNAL_REDIS_DB=0</code></pre>
                 <div class="warning"><strong>易错点 7：用关闭 template_locality 绕过模板问题。</strong>这会把模板副本缺失变成隐性故障。正确姿势是对新增节点执行 redo，并确认模板 job 状态。</div>
                 <div class="warning"><strong>易错点 8：直接打开软删除清理。</strong>清理不可逆且默认关闭。先用 <code>dry_run: true</code> 观察计数，并确认 <code>disable_hard_delete</code> 是否符合保留审计记录的预期。</div>
                 <div class="warning"><strong>易错点 9：Redis Cluster 用了非 0 库或 TLS。</strong>Cluster 仅支持 DB 0、密码认证与 IPv4；每个通告地址都必须从客户端网络直连可达。升级 Chart 会滚动重启全部控制面组件，请预留容量。</div>
+                <div class="warning"><strong>易错点 10：把机型绑定当成 CPU 豁免。</strong>机型<strong>只豁免宿主内核的小版本差异</strong>，<code>cpuid_hash</code> 仍必须一致；一个机型混入多种 CPU 只会告警，这些节点之间依然不能跨机恢复。删除仍绑定节点的机型要带 <code>--unbind</code>。</div>
+                <div class="warning"><strong>易错点 11：把 evacuate 当成热迁移。</strong>运行中的 MicroVM 固定在单节点，evacuate 只是<strong>冷启动重建</strong>，不恢复内存；只支持 <code>cubestor</code> / <code>jfs</code>、<code>restartPolicy</code> 非 <code>Never</code>、无 host-mount 的运行中沙箱，<code>xfs</code> / <code>Never</code> / host-mount / paused 会被跳过。未确认源机断电 / 断网就执行 <code>--confirm-host-down</code> 有双跑风险。</div>
+                <div class="warning"><strong>易错点 12：以为控制面 2 副本就是高可用。</strong>内置 MySQL / Redis / MinIO 都是单副本，只适合测试；还要关掉 master 的本地 PVC、配好时钟同步、补 topologySpread 与 PDB。旧本地 PVC 升 S3 必须显式 <code>storageMigrationAck=true</code>。</div>
+                <div class="warning"><strong>易错点 13：K8s 升级顺序和开关弄反。</strong>≤ 0.8 升级要先清理旧节点全部沙箱；控制面先升 <code>cube-master</code> 再升 <code>cube-api</code>；只升控制面时要把 <code>nodeRollout.enabled</code> 设为 <code>false</code>。计算节点已是每节点 StatefulSet，不要手工删 Pod 绕过滚动。</div>
 
                 <h3>最佳实践清单</h3>
                 <ul>
@@ -1375,11 +1694,14 @@ CUBE_EXTERNAL_REDIS_DB=0</code></pre>
                     <li>改配置只重启直接读该配置的服务；改 CoreDNS 只改 <code>Corefile.template</code>；改 unit 文件先 <code>daemon-reload</code>。</li>
                     <li>提 issue 前用 <code>collect-logs.sh</code> 打包，先脱敏再分享。</li>
                     <li>生产集群保持 <code>template_locality</code> 开启，<code>priority_select_num</code> 取健康节点数的一小部分，并给 <code>creation_concurrent_num</code> 设上限。</li>
+                    <li>故障迁移先 <code>--dry-run</code>；确认源宿主机断电 / 断网后再 <code>evacuate --confirm-host-down</code>，残余沙箱用 <code>destroy-sandboxes</code> 清理。</li>
+                    <li>控制面 2 副本之外，逐项检查外部数据库 / Redis / 对象存储、master 本地 PVC、时钟同步、topologySpread 与 PDB。</li>
+                    <li>K8s 升级统一走 <code>nodeRollout</code>：<code>maxUnavailable=1</code>，先 master 后 api；只升控制面时关闭 <code>nodeRollout.enabled</code>。</li>
                 </ul>
             </section>
 
             <section class="concept-section" id="memory">
-                <h2><span class="section-num">15</span>记忆卡片与自测</h2>
+                <h2><span class="section-num">18</span>记忆卡片与自测</h2>
                 <div class="memory-grid">
                     <div class="memory-card"><b>端口分工</b>12088 给人看 Dashboard，3000 给程序调 E2B 兼容 API，8089 是 CubeMaster，3010 是 CubeOps。</div>
                     <div class="memory-card"><b>工具选型</b>集群级 <code>cubemastercli</code>，节点管理 <code>cubeopscli</code>，单节点 <code>cubecli</code>，guest 内 <code>cube-runtime</code>。</div>
@@ -1387,6 +1709,11 @@ CUBE_EXTERNAL_REDIS_DB=0</code></pre>
                     <div class="memory-card"><b>删节点三步</b>隔离 → 等 60 秒并清空沙箱 → 删除；删除不停止进程，Cubelet 会重新注册。</div>
                     <div class="memory-card"><b>扩容四步</b>装节点 → 健康与上报正常 → 模板 redo → 等成功放流量。</div>
                     <div class="memory-card"><b>多版本原则</b>缺版本去仓库下，不拿当前工具箱凑合；这样才能稳定恢复老沙箱。</div>
+                    <div class="memory-card"><b>机型门禁</b>机型只豁免宿主内核小版本；<code>cpuid_hash</code> 永不放宽。未绑定机型时 CPU + 内核必须完全一致。</div>
+                    <div class="memory-card"><b>故障迁移</b>mark-down → evacuate --dry-run → 确认断电 / 断网后 --confirm-host-down → destroy-sandboxes → recover。</div>
+                    <div class="memory-card"><b>控制面 HA</b>5 个组件各 2 副本 + <code>s3Backed=true</code>；内置 MySQL / Redis / MinIO 单副本只测。</div>
+                    <div class="memory-card"><b>数据面 HA</b>运行中沙箱不热迁移；15 秒心跳超时只标 down，人工 evacuate 才动负载。</div>
+                    <div class="memory-card"><b>K8s 升级</b>每节点 StatefulSet、Pod Network；nodeRollout 默认开、maxUnavailable=1；先 master 后 api。</div>
                 </div>
 
                 <div class="quiz">
@@ -1402,6 +1729,22 @@ CUBE_EXTERNAL_REDIS_DB=0</code></pre>
                     <details>
                         <summary>3. 组件多版本场景下，创建沙箱报 <code>component version not in warehouse</code> 或 <code>component version missing on node</code>，分别怎么处理？</summary>
                         <p><code>component version missing on node</code> 表示节点没配 <code>cubeops_addr</code>，且本地版本库没有该版本——给节点配置可访问的 CubeOps <code>:3010</code> 地址。<code>component version not in warehouse</code> 表示地址配了，但仓库里没有这个版本——去控制台导入对应的 <code>cube-sandbox-one-click-&lt;tag&gt;-{amd64,arm64}.tar.gz</code> 一键包，再到“任务”页确认导入成功。体积大的组件建议提前“预装”，避免首次创建卡在下载超时。</p>
+                    </details>
+                    <details>
+                        <summary>4. 两台机器已绑定同一个机型，跨机内存恢复还需要满足什么？</summary>
+                        <p>绑定机型只豁免宿主内核的<strong>小版本</strong>差异：目标节点仍必须是同一机型、<code>cpuid_hash</code> 相同；若未绑定机型，CPU 与 <code>host_kernel_release</code> 都必须完全一致。此外共享层上传要完成（<code>remote_status=ready</code>），后端为 <code>cubestor</code> / <code>jfs</code>，host-mount 沙箱不能跨机。一个机型混入多种 CPU 只会告警，但这些节点之间仍无法恢复。</p>
+                    </details>
+                    <details>
+                        <summary>5. 宿主机永久故障后，为什么不能自动跨机迁移？<code>evacuate</code> 会恢复内存吗？哪些沙箱会被跳过？</summary>
+                        <p>运行中的 MicroVM 固定在单节点，没有热迁移；控制面也无法确认源机是否真的停机，自动重建可能让同一沙箱双跑。因此 15 秒心跳超时只标记 down，需人工确认断电 / 断网后 <code>mark-down</code> + <code>evacuate</code>。evacuate 是冷启动重建，<strong>不恢复内存</strong>，也不要求 CPU / 内核一致；只迁运行中、共享存储（<code>cubestor</code> / <code>jfs</code>）、<code>restartPolicy</code> 非 <code>Never</code>、无 host-mount 的沙箱，<code>xfs</code> / <code>Never</code> / host-mount / paused 会被跳过。</p>
+                    </details>
+                    <details>
+                        <summary>6. Helm 把控制面各组件都设成 2 副本后，为什么还不能直接算高可用？</summary>
+                        <p>2 副本只解决单个 Pod 故障。还要：使用外部高可用 MySQL / PostgreSQL、Redis（单入口 / Sentinel / Cluster）与 S3 / COS，因为内置 MySQL / Redis / MinIO 都是单副本测试件；master 多副本必须关闭本地 PVC；templatecenter 每 Pod 预留 50Gi scratch；全集群时钟偏差远小于 15 秒；补 topologySpread 与 PDB。旧本地 PVC 升 S3 还要 <code>storageMigrationAck=true</code>。</p>
+                    </details>
+                    <details>
+                        <summary>7. K8s 升级时，计算节点的工作负载形态和升级顺序有什么变化？</summary>
+                        <p>计算节点由每集群一个 DaemonSet 改为<strong>每节点一个 StatefulSet</strong>，组件走 Pod Network（<code>hostNetwork</code> 默认 false）。<code>nodeRollout.enabled</code> 默认 true、<code>maxUnavailable=1</code>，由 Chart 逐节点 drain / 升级 / 恢复；只升控制面时设为 false。≤ 0.8 升级要先清理旧节点全部沙箱，控制面先升 <code>cube-master</code> 再升 <code>cube-api</code>。Cubestor 默认开启（旧集群设 <code>cubeCubestor.enabled=false</code>），v1.0.0 移除 CubeS3lvol / <code>backend=s3</code>。</p>
                     </details>
                 </div>
 

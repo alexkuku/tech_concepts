@@ -1,6 +1,6 @@
 # CubeSandbox 中文学习站
 
-把 [CubeSandbox 官方中文文档](https://cubesandbox.com/zh/guide/introduction) 从「入门」到「可观测性与性能」的 **69 个页面**重新组织成 **15 章**，用表格与架构图讲清核心概念、部署路径、生命周期原语、网络与存储、以及运维观测。
+以 **CubeSandbox v0.9.0** 为基准，把 [官方中文文档](https://cubesandbox.com/zh/guide/introduction) 从「入门」到「可观测性与性能」的 **约 75 个核心页面**重新组织成 **15 章**，用表格与架构图讲清 MicroVM 沙箱、Cubestor 存储、部署、生命周期原语、网络与存储、以及运维观测。
 
 ## 打开方式
 
@@ -18,21 +18,21 @@ python3 -m http.server 8000
 
 | 阶段 | 章节 | 页面 | 核心内容 |
 |---|---|---|---|
-| 入门 | 01 | `intro.html` | 产品定位、MicroVM 架构、E2B 兼容、快速开始 |
-| 部署 | 02 | `deploy-basic.html` | PVM、裸金属、源码构建、多机集群 |
-| 部署 | 03 | `k8s.html` | K8s 分层架构、Helm 安装、升级、FAQ |
-| 部署 | 04 | `deploy-cloud.html` | 腾讯云 Terraform、离线部署、QEMU 开发环境、下载 |
-| 核心概念 | 05 | `concepts.html` | 生命周期状态机、Webhook、QoS、模板概念 |
-| 核心概念 | 06 | `snapshots.html` | Snapshot / Clone / Fork / Rollback、跨机迁移 |
-| 核心概念 | 07 | `templates.html` | OCI 模板、BYOI、预热、环境变量、别名、MCP |
-| 开发接入 | 08 | `tutorials.html` | 示例项目、Python / Go / Node.js SDK |
-| 开发接入 | 09 | `network.html` | 出网策略、路由感知、沙箱互访、HTTPS 域名 |
-| 开发接入 | 10 | `security.html` | CubeEgress、API 鉴权、网络加固 |
-| 开发接入 | 11 | `storage.html` | Volume 双角色、插件协议、生命周期 |
-| 运维观测 | 12 | `operations.html` | WebUI、CLI、节点、服务、调度、Redis |
-| 运维观测 | 13 | `observability.html` | CubeObservability、日志、链路追踪 |
-| 运维观测 | 14 | `metrics.html` | 请求 / 资源 / 网络三类指标与 PromQL |
-| 运维观测 | 15 | `troubleshooting.html` | 排障方法论、日志位置、CIDR / 权限问题 |
+| 入门 | 01 | `intro.html` | 产品定位、MicroVM 架构、Cubestor、E2B 兼容、快速开始 |
+| 部署 | 02 | `deploy-basic.html` | PVM、裸金属、源码构建、多机、混合部署（生产推荐） |
+| 部署 | 03 | `k8s.html` | per-node StatefulSet、Helm、nodeRollout 灰度升级、FAQ |
+| 部署 | 04 | `deploy-cloud.html` | 离线部署、QEMU 开发环境、迁移与下载（Terraform 已废弃） |
+| 核心概念 | 05 | `concepts.html` | 生命周期状态机、异步 Webhook、QoS、内存回收、模板概念 |
+| 核心概念 | 06 | `snapshots.html` | Snapshot / Clone / Fork / Rollback、TTL、Cubestor 跨机恢复 |
+| 核心概念 | 07 | `templates.html` | OCI 模板、BYOI、预热、钩子、动态规格、环境变量、MCP |
+| 开发接入 | 08 | `tutorials.html` | 示例项目、Python / Go / Node.js SDK 与 0.9.0 新能力 |
+| 开发接入 | 09 | `network.html` | 出网策略、global_deny_out、L7 规则、沙箱互访 |
+| 开发接入 | 10 | `security.html` | CubeEgress、API 鉴权、限流、网络加固 |
+| 开发接入 | 11 | `storage.html` | 存储版图、Volume 插件、运行中热挂载、S3 预签名直读 |
+| 运维观测 | 12 | `operations.html` | WebUI、CLI、机型、故障迁移、控制面 / 数据面 HA |
+| 运维观测 | 13 | `observability.html` | OTel 端到端追踪、Collector、Grafana、13 条告警 |
+| 运维观测 | 14 | `metrics.html` | 请求 / 资源 / 网络 / 组件 / Webhook 指标与 PromQL |
+| 运维观测 | 15 | `troubleshooting.html` | 排障方法论、日志位置、快照/容量/升级故障 |
 
 首页 `index.html` 提供五阶段学习路径、五域知识地图、核心架构总览、概念关系网、术语速查与自测。
 
@@ -51,10 +51,11 @@ python3 -m http.server 8000
 
 ## 内容来源与声明
 
-- 内容提炼自 `cubesandbox.com/zh/guide/*` 官方中文文档（抓取时间：2026-11-27）。
-- 性能数字（如 41ms 冷启动、92.4ms / P95 121.9ms、512/s 吞吐）来自官方在特定裸金属环境的 CubeBench 实测，仅用于建立量级直觉，生产选型请以实际环境为准。
-- 官方 `e2b-compatibility` 中文页当前只有 frontmatter、没有正文；第 01 章已标注版本口径差异（2.51.0+ vs 1.0.0–2.62.0），具体以官方兼容矩阵为准。
-- 部分源文档存在前后不一致或缺失（各章末尾与子代理报告中已标注），页面以「以官方文档为准」的方式保留边界。
+- 内容以 CubeSandbox **v0.9.0**（2026-12-11 发布）及官方中文文档为基准整理；v1.0.0 GA 计划于 2027 年 1 月上旬。
+- 已同步的关键变化：Cubestor 存储引擎、跨节点故障恢复、创建时动态规格、Volume 热挂载 / NFS / S3 预签名、CLM 移除与 Cubelet 本地空闲检测、16 类异步 Webhook、模板钩子与构建缓存、K8s per-node StatefulSet / nodeRollout、OTel 端到端追踪、内存回收与快照优化；CubeS3lvol 与 Terraform 部署器标记废弃。
+- 性能数字（如 41ms 冷启动、92.4ms / P95 121.9ms、512/s 吞吐）来自 v0.7.x 期官方 CubeBench 裸金属实测，仅用于建立量级直觉；v0.9.0 生产选型请以官方性能基准页和实际环境实测为准。
+- E2B 兼容性以官方验证矩阵为准：Python SDK 2.15.0–2.62.0 全部通过，1.0.0–1.5.6 不兼容；MCP 网关、Volume 预签名、rollback 等能力必须使用 `cubesandbox` SDK。
+- 部分边界（如 Cubestor 仍为 Preview、第三方实测发现的内存 resize 后 pause/fork 限制）已在对应章节标注；具体以官方文档与发布说明为准。
 
 ## 目录结构
 
@@ -80,4 +81,4 @@ cube/
 
 ## 自测
 
-每章末尾都有「记忆卡片 + 3 道自测题」。建议合上文档先复述，再展开答案；答不出来的回到对应章节的架构图与命令表。
+每章末尾都有「记忆卡片 + 自测题」。建议合上文档先复述，再展开答案；答不出来的回到对应章节的架构图与命令表。

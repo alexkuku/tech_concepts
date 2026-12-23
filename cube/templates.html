@@ -23,7 +23,7 @@
                 </svg>
                 <span>模板与镜像</span>
             </h1>
-            <p class="subtitle">从 OCI 镜像、自定义镜像到运行中沙箱，掌握模板的构建、分发、别名与 MCP 网关</p>
+            <p class="subtitle">从 OCI 镜像、自定义镜像到运行中沙箱，掌握模板构建、缓存分发、生命周期钩子、动态规格、别名与 MCP 网关</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
                 <span class="badge badge-outline">第 07 章</span>
@@ -95,11 +95,11 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 07 章</span>
                 <h1>模板与镜像</h1>
-                <p>模板决定了每个沙箱「生下来」时是什么样子。本章从模板与镜像的关系讲起，覆盖三种制作方式（OCI 镜像、自定义镜像 BYOI、运行中沙箱提交）、预热模板服务、本地与远程镜像实战、环境变量作用域、模板别名，以及沙箱内 MCP 网关的约定与安全边界。学完你可以独立产出并安全发布一个生产可用的模板。</p>
+                <p>模板决定了每个沙箱「生下来」时是什么样子。本章从模板与镜像的关系讲起，覆盖三种制作方式（OCI 镜像、自定义镜像 BYOI、运行中沙箱提交）、构建缓存与 S3 直下分发、postStart / preStop 生命周期钩子、动态 CPU / 内存 / Rootfs 规格、预热模板服务、环境变量作用域、模板别名，以及沙箱内 MCP 网关的约定与安全边界。学完你可以独立产出并安全发布一个生产可用的模板。</p>
                 <div class="page-meta">
-                    <span>📖 预计 45 分钟</span>
+                    <span>📖 预计 55 分钟</span>
                     <span>🎯 难度：进阶</span>
-                    <span>🧩 覆盖 8 个官方页面</span>
+                    <span>🧩 覆盖 10 个官方页面</span>
                 </div>
             </div>
 
@@ -116,20 +116,22 @@
                     <li><a href="#env">8. 环境变量的可见性</a></li>
                     <li><a href="#alias">9. 模板别名</a></li>
                     <li><a href="#mcp">10. MCP 网关</a></li>
-                    <li><a href="#pitfalls">11. 易错点、记忆卡片与自测</a></li>
+                    <li><a href="#hooks">11. postStart / preStop 生命周期钩子</a></li>
+                    <li><a href="#resize">12. 动态 CPU / 内存 / Rootfs</a></li>
+                    <li><a href="#pitfalls">13. 易错点、记忆卡片与自测</a></li>
                 </ul>
             </div>
 
             <!-- ============ 1 ============ -->
             <section class="concept-section" id="relation">
                 <h2><span class="section-num">1</span>模板与镜像：是什么关系</h2>
-                <p>一句话：<strong>模板不是镜像，而是「镜像 + 构建产物 + 就绪探针 + 分发」四件事的封装。</strong>镜像只是原料，模板是 CubeSandbox 真正用来创建沙箱的、可被调度到集群各节点的制品。记住这条公式，后面所有命令和排错都能挂上去。</p>
+                <p>一句话：<strong>模板不是镜像，而是「OCI rootfs + 预热后的 MicroVM 快照 + 沙箱运行配置」的封装。</strong>镜像只是原料；就绪探针决定何时把运行态固化成快照，构建与分发决定它能否被各节点快速拉起。记住这条公式，后面所有命令和排错都能挂上去。</p>
 
                 <div class="layer-stack">
                     <div class="layer accent"><span class="layer-tag">镜像</span><div class="layer-body"><span>OCI 镜像（基础 rootfs）</span><span>公开 / 私有仓库</span></div></div>
-                    <div class="layer"><span class="layer-tag">产物</span><div class="layer-body"><span>rootfs ext4 artifact</span><span>artifact_id</span><span>artifact_sha256</span></div></div>
-                    <div class="layer"><span class="layer-tag">探针</span><div class="layer-body"><span>--probe 端口</span><span>--probe-path 路径（返回 2xx）</span></div></div>
-                    <div class="layer"><span class="layer-tag">分发</span><div class="layer-body"><span>distribution N/M ready</span><span>template_spec_fingerprint 复用</span></div></div>
+                    <div class="layer"><span class="layer-tag">产物</span><div class="layer-body"><span>rootfs ext4 artifact</span><span>artifact_id / artifact_sha256</span></div></div>
+                    <div class="layer"><span class="layer-tag">快照</span><div class="layer-body"><span>预热后的 MicroVM 内存快照</span><span>探针返回 2xx 时固化</span></div></div>
+                    <div class="layer"><span class="layer-tag">分发</span><div class="layer-body"><span>distribution N/M ready</span><span>artifact 复用 + S3 预签名直下</span></div></div>
                 </div>
 
                 <h3>从镜像到沙箱的流水线</h3>
@@ -154,13 +156,13 @@
                             <tr><td>rootfs artifact</td><td>构建出的可写层文件系统，带稳定 <code>artifact_id</code></td><td>多模板可共享同一 artifact，删除不立即回收</td></tr>
                             <tr><td>就绪探针</td><td><code>--probe</code> 指定端口、<code>--probe-path</code> 指定路径，必须返回 HTTP 2xx</td><td>探针不通，模板永远进不了 <code>READY</code></td></tr>
                             <tr><td>distribution</td><td><code>N/M ready</code>，已收到 artifact 的节点数</td><td><code>0/N</code> 长时间不变多半是分发/网络问题</td></tr>
-                            <tr><td>fingerprint</td><td>决定能否复用 artifact 的确定性指纹</td><td>只改 cpu/memory/env 等字段可复用同一 artifact</td></tr>
+                            <tr><td>fingerprint</td><td>决定能否复用 rootfs artifact 的确定性指纹</td><td>只包含镜像 digest、user、CubeEgress CA、注入的 envd；其余配置变更可复用同一 artifact</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="note">
-                    <strong>与快照的关系：</strong>模板的底层产物与「快照 / 跨机迁移」共享同一套 artifact 存储（<code>xfs</code> 或 <code>s3</code> CoW 后端）。加上 <code>--backend s3</code> 后，模板及其派生的沙箱与快照会走集群共享 S3 后端，这是跨机 Pause / Resume / FromSnap 的前提。
+                    <strong>与快照 / 存储后端的关系：</strong>模板的底层产物与「快照 / 跨机恢复」共享同一套存储后端。默认 <code>xfs</code> 只适合单机；需要跨机 Pause / Resume / FromSnap 时，使用 <code>--backend cubestor</code>（生产推荐）或 <code>--backend jfs</code>（JuiceFS）。旧的 <code>--backend s3</code>（CubeS3lvol）已废弃，计划 v1.0.0 移除。
                 </div>
             </section>
 
@@ -245,9 +247,9 @@
   --image     ghcr.io/tencentcloud/cubesandbox-base:latest \
   --writable-layer-size 1G \
   --user      1000:1000</code></pre>
+                <p><code>--kernel-cmdline-append</code> 可重复传入 Guest 内核参数（格式 <code>module.param</code> 或 <code>module.param=value</code>），当前支持 <code>page_reporting.*</code> 与 <code>damon_reclaim.*</code>。参数会固化进模板快照，派生沙箱自动继承；用于调整空闲页上报粒度或开启 DAMON 冷页回收，详见 <a href="concepts.html#memory-reclaim">内存节省与回收</a>。</p>
                 <div class="tip">
-                    <strong>需要跨机 Pause / Resume / FromSnap？</strong>加上 <code>--backend s3</code>，让模板及其派生的沙箱 / 快照走集群共享 S3 CoW 后端；省略则沿用历史 <code>xfs</code> 路径。
-                </div>
+                    <strong>需要跨机 Pause / Resume / FromSnap？</strong>加上 <code>--backend cubestor</code>（推荐）或 <code>--backend jfs</code>，让模板及其派生的沙箱 / 快照走共享存储；省略则沿用单机 <code>xfs</code> 路径。旧 <code>--backend s3</code> 已废弃。</div>
 
                 <h3>监控进度：watch 与 status</h3>
                 <p><strong>Watch（阻塞，推荐）：</strong>循环轮询任务，直到终态（<code>READY</code> 或 <code>FAILED</code>）才退出。</p>
@@ -268,9 +270,13 @@ template_status:           READY</code></pre>
                 <div class="state-machine">
                     <span class="state pending">PULLING</span>
                     <span class="diagram-arrow">→</span>
-                    <span class="state paused">BUILDING</span>
+                    <span class="state paused">UNPACKING</span>
+                    <span class="diagram-arrow">→</span>
+                    <span class="state paused">BUILDING_EXT4</span>
                     <span class="diagram-arrow">→</span>
                     <span class="state running">DISTRIBUTING</span>
+                    <span class="diagram-arrow">→</span>
+                    <span class="state running">CREATING_TEMPLATE</span>
                     <span class="diagram-arrow">→</span>
                     <span class="state running">READY</span>
                     <span class="diagram-arrow">╳</span>
@@ -282,7 +288,8 @@ template_status:           READY</code></pre>
                         <thead><tr><th>字段</th><th>说明</th></tr></thead>
                         <tbody>
                             <tr><td><code>status</code> / <code>template_status</code></td><td>任务和模板的整体状态，<code>READY</code> 表示可用</td></tr>
-                            <tr><td><code>phase</code></td><td>流水线阶段：<code>PULLING</code> → <code>BUILDING</code> → <code>DISTRIBUTING</code> → <code>READY</code></td></tr>
+                            <tr><td><code>phase</code></td><td>流水线阶段：<code>PULLING</code> → <code>UNPACKING</code> → <code>BUILDING_EXT4</code> → <code>DISTRIBUTING</code> → <code>CREATING_TEMPLATE</code> → <code>READY</code></td></tr>
+                            <tr><td><code>build_step</code></td><td><code>BUILDING_EXT4</code> 内的实时子步骤与进度；该阶段可能持续数分钟，整体 <code>progress</code> 可能停留在 40%</td></tr>
                             <tr><td><code>progress</code></td><td>当前阶段完成百分比</td></tr>
                             <tr><td><code>distribution</code></td><td><code>N/M ready</code>，已收到 artifact 的节点数</td></tr>
                             <tr><td><code>artifact_id</code> / <code>artifact_sha256</code></td><td>rootfs artifact 的稳定 ID 与完整性摘要</td></tr>
@@ -291,7 +298,10 @@ template_status:           READY</code></pre>
                     </table>
                 </div>
                 <div class="info">
-                    <strong>指纹口径：</strong>不包含 <code>--cpu</code>/<code>--memory</code>、<code>--cmd</code>/<code>--arg</code>、<code>--env</code>、<code>--probe</code>、工作目录、volume 挂载、rlimit——仅这些字段不同的模板共享同一 artifact（相同 <code>artifact_id</code>）。而 <code>--expose-port</code>、<code>--network-type</code>、<code>--dns</code>、<code>--writable-layer-size</code>、<code>--instance-type</code>、<code>--user</code> 仍会改变指纹。
+                    <strong>指纹口径：</strong><code>template_spec_fingerprint</code> 只由<strong>源镜像 digest、<code>--user</code>、CubeEgress CA、注入的 envd</strong> 决定。仅修改 <code>--cpu</code>/<code>--memory</code>、<code>--cmd</code>/<code>--arg</code>、<code>--env</code>、<code>--probe</code>、<code>--expose-port</code>、<code>--network-type</code>、<code>--dns</code>、<code>--host</code>、<code>--writable-layer-size</code>、生命周期钩子等字段，都会复用同一 rootfs <code>artifact_id</code>，不会重复构建。
+                </div>
+                <div class="tip">
+                    <strong>构建缓存与分发的三项优化：</strong>① TemplateCenter 上传 ext4 制品时只计算一次哈希，并在 <code>BUILDING_EXT4</code> 阶段实时上报进度；② Cubelet 可通过 S3 预签名 URL 直接从对象存储下载 rootfs，不再由 CubeMaster 逐节点中转，直连失败自动回退原路径；③ Cubelet 处理 ext4 的 <code>sparseCopy</code> 时消除了逐字节扫描零值的开销。共享 artifact 在最后一个引用模板删除后才回收。
                 </div>
 
                 <p><strong>Status（单次查询）：</strong>只想看一次当前状态、不阻塞时使用。</p>
@@ -390,7 +400,7 @@ cubemastercli tpl delete --force tpl-748094d2f2374b0a8a37e6ec</code></pre>
                 <p>当你的应用镜像要接入 CubeSandbox、用 SDK 执行命令 / 读写文件 / 建 PTY 时，镜像里必须带 <code>envd</code>。本节讲清「什么时候需要、怎么塞进去、入口契约、本地怎么验证」。</p>
 
                 <h3>我的镜像什么时候需要 envd</h3>
-                <p><code>envd</code> 是 CubeSandbox SDK 和 E2B SDK 执行命令、读写文件和建立 PTY 所使用的<strong>数据面服务</strong>。</p>
+                <p><code>envd</code> 是 CubeSandbox SDK 和 E2B SDK 执行命令、读写文件和建立 PTY 所使用的<strong>数据面服务</strong>。v0.9.0 另外提供可选的 Rust 守护进程 <code>cube-envd</code>：完整兼容 E2B 协议，负责沙箱内健康检查、命令执行、PTY 终端、文件操作，支持按需开启 REST 请求链路追踪，已集成到基础镜像与模板构建流程。它与原 envd 使用方式一致（同样监听 <code>49983</code>），可按需替换；原有 <code>-isnotfc</code> 入口约定仅针对原 Go envd。</p>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>能力</th><th>沙箱内的 envd 接口</th><th>没有 envd 会怎样</th></tr></thead>
@@ -832,6 +842,7 @@ docker push ccr.ccs.tencentyun.com/<span class="n">&lt;命名空间&gt;</span>/<
                             <tr><td><code>--expose-port</code></td><td>声明容器对外暴露的端口</td></tr>
                             <tr><td><code>--probe</code></td><td>探活使用的端口，必须已在 <code>--expose-port</code> 中声明</td></tr>
                             <tr><td><code>--probe-path</code></td><td>探活的 HTTP GET 路径，必须以 <code>/</code> 开头且返回 2xx</td></tr>
+                            <tr><td><code>--probe-timeout</code></td><td>探针整体超时，默认 <code>30s</code>，可传 <code>2m</code> / <code>90s</code>；仅在同时指定 <code>--probe</code> 时生效</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -843,6 +854,7 @@ docker push ccr.ccs.tencentyun.com/<span class="n">&lt;命名空间&gt;</span>/<
                             <tr><td><code>--probe-path</code> 填不存在的路径（<code>/healthz</code> 实际是 <code>/health</code>）</td><td>探活超时，模板 FAILED</td><td>本地先 <code>curl http://127.0.0.1:&lt;port&gt;&lt;path&gt;</code> 确认 2xx</td></tr>
                             <tr><td><code>sandbox-code</code> 只暴露 49983，未暴露 49999</td><td>模板 READY 但 <code>run_code</code> 连接失败</td><td>同时暴露 49999 和 49983</td></tr>
                             <tr><td><code>--probe-path</code> 漏写开头 <code>/</code>（写成 <code>health</code>）</td><td>探活 404</td><td>路径必须以 <code>/</code> 开头</td></tr>
+                            <tr><td>只暴露端口、没把它配成 <code>--probe</code></td><td>创建时服务可能尚未就绪</td><td>只有被探测的端口享有「创建返回即可服务」的就绪保证；需要保证的端口就设为探针</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1154,16 +1166,172 @@ asyncio.run(main())</code></pre>
             </section>
 
             <!-- ============ 11 ============ -->
+            <section class="concept-section" id="hooks">
+                <h2><span class="section-num">11</span>postStart / preStop 生命周期钩子</h2>
+                <p class="lead">模板可以在沙箱就绪前执行初始化、在优雅删除前执行清理。钩子通过创建模板时的 <code>lifecycle</code> 字段配置，以容器用户身份直接执行命令，<strong>不隐式启动 shell</strong>。</p>
+
+                <div class="h-diagram">
+                    <div class="arch-box">创建沙箱</div>
+                    <div class="diagram-arrow">→</div>
+                    <div class="arch-box accent">postStart<small>就绪前初始化</small></div>
+                    <div class="diagram-arrow">→</div>
+                    <div class="arch-box compute">READY<small>可执行 / 可探测</small></div>
+                    <div class="diagram-arrow">→</div>
+                    <div class="arch-box" style="border-style:dashed">删除请求</div>
+                    <div class="diagram-arrow">→</div>
+                    <div class="arch-box security">preStop<small>停止前清理</small></div>
+                    <div class="diagram-arrow">→</div>
+                    <div class="arch-box">SIGTERM<small>等待主进程退出</small></div>
+                </div>
+
+                <h3>11.1 配置格式</h3>
+                <p>通过 <code>POST /templates</code> 的可选字段 <code>lifecycle</code> 配置，可只配一个或同时配置两个：</p>
+                <pre><code>{
+  <span class="s">"lifecycle"</span>: {
+    <span class="s">"postStart"</span>: {
+      <span class="s">"exec"</span>: { <span class="s">"command"</span>: [<span class="s">"/usr/local/bin/init-workspace"</span>] }
+    },
+    <span class="s">"preStop"</span>: {
+      <span class="s">"exec"</span>: { <span class="s">"command"</span>: [<span class="s">"/usr/local/bin/flush-workspace"</span>] }
+    }
+  }
+}</code></pre>
+                <ul>
+                    <li><code>exec.command[0]</code> 必须是镜像内可执行程序，不能为空、不能有首尾空白；后续元素是参数，保持原样。</li>
+                    <li>命令以容器用户身份运行，<strong>直接 exec、不经过 shell</strong>；需要 <code>&amp;&amp;</code>、管道、重定向或变量展开时，显式调用 <code>/bin/sh -c</code>。</li>
+                    <li>模板级 <code>lifecycle</code> 的钩子与创建沙箱时控制空闲行为的 <code>onTimeout</code> / <code>autoResume</code> 是两套配置，不要混淆。</li>
+                </ul>
+
+                <h3>11.2 执行时机与失败语义</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>钩子</th><th>时机</th><th>超时 / 预算</th><th>失败后果</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>postStart</code></td><td>每个新沙箱就绪前执行，包括从模板快照创建的沙箱；发生在 CPU/内存热插拔与 rootfs 扩容之后、就绪探针与 SDK 命令之前</td><td>同一沙箱所有容器共享 <code>10 秒</code> 钩子预算，容器启动时间不计入</td><td>返回非零或超时 → 沙箱创建失败并开始清理</td></tr>
+                            <tr><td><code>preStop</code></td><td>优雅删除期间、Guest 仍能执行命令时运行</td><td>钩子执行 + 发送 SIGTERM + 等待主进程退出合计最多 <code>5 秒</code>；删除请求剩余时间短时会进一步缩短</td><td>Cubelet 记录失败 / 超时但继续删除；重试删除会跳过已尝试执行的钩子</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="warning"><strong>这些场景会跳过钩子：</strong>构建模板快照、暂停、恢复、重启已有沙箱都不会重新执行 <code>postStart</code> / <code>preStop</code>。旧 HTTP <code>Poststop</code> 钩子在 SIGTERM 前执行，可能用尽剩余终止宽限；超时的钩子进程会获得一次独立、有时限的清理尝试。</div>
+
+                <h3>11.3 适用场景</h3>
+                <div class="card-grid">
+                    <div class="card"><span class="icon">🧰</span><h3>工作区初始化</h3><p><code>postStart</code> 创建目录、拉取配置、校验依赖；失败就让创建失败，避免交付半初始化沙箱。</p></div>
+                    <div class="card"><span class="icon">🧹</span><h3>停止前清理</h3><p><code>preStop</code> flush 日志、保存检查点、通知下游；注意总预算只有 5 秒。</p></div>
+                    <div class="card"><span class="icon">🔍</span><h3>就绪前自检</h3><p>轻量的初始化校验放钩子；需要常驻预热状态、耗时的应用初始化仍应使用预热模板服务。</p></div>
+                </div>
+
+                <div class="memory-grid">
+                    <div class="memory-card"><b>postStart</b>就绪前执行，10 秒共享预算，失败即创建失败。</div>
+                    <div class="memory-card"><b>preStop</b>删除前执行，钩子+SIGTERM+退出合计最多 5 秒，失败仍继续删除。</div>
+                    <div class="memory-card"><b>不隐式 shell</b>直接用 <code>exec.command</code>；需要管道/变量就显式 <code>/bin/sh -c</code>。</div>
+                    <div class="memory-card"><b>不重复执行</b>构建快照、pause / resume / restart 都跳过钩子。</div>
+                </div>
+            </section>
+
+            <!-- ============ 12 ============ -->
+            <section class="concept-section" id="resize">
+                <h2><span class="section-num">12</span>动态 CPU / 内存 / Rootfs</h2>
+                <p class="lead">不必为每个规格档位单独建模板：模板声明基础规格与扩容上限，创建沙箱时按需向上扩 CPU / 内存 / 根盘。同一镜像的不同规格需求共用一个模板。</p>
+
+                <div class="arch-diagram">
+                    <div class="arch-label">模板</div>
+                    <div class="arch-layer">
+                        <div class="arch-box control">基础规格<small>cpu / memory / writableLayerSize</small></div>
+                        <div class="arch-box dashed">扩容上限<small>maxCpu / maxMemory</small></div>
+                    </div>
+                    <div class="arch-connector strong">↓ 创建沙箱（只能向上）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box accent">cpu / memory<small>VM 热插拔（仅 x86_64）</small></div>
+                        <div class="arch-box storage">rootfsSize<small>扩当前私有根卷</small></div>
+                    </div>
+                    <div class="arch-connector">↓ 交付前完成</div>
+                    <div class="arch-layer">
+                        <div class="arch-box compute wide">postStart / 就绪探针 / SDK 命令看到的已是扩容后规格</div>
+                    </div>
+                </div>
+
+                <h3>12.1 参数名对照</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>含义</th><th>REST / CLI</th><th>Python</th><th>Node.js</th><th>Go</th><th>单位 / 约束</th></tr></thead>
+                        <tbody>
+                            <tr><td>模板基础 CPU</td><td><code>cpu</code> / <code>--cpu</code></td><td><code>cpu_count</code></td><td><code>cpuCount</code></td><td><code>CPU</code></td><td>毫核，<code>2000</code>=2 核</td></tr>
+                            <tr><td>模板基础内存</td><td><code>memory</code> / <code>--memory</code></td><td><code>memory_mb</code></td><td><code>memoryMb</code></td><td><code>Memory</code></td><td>MiB</td></tr>
+                            <tr><td>模板最大 CPU</td><td><code>maxCpu</code> / <code>--max-cpu</code></td><td><code>max_cpu_count</code></td><td><code>maxCpuCount</code></td><td><code>MaxCPU</code></td><td>必须为 <code>1000</code> 的整数倍</td></tr>
+                            <tr><td>模板最大内存</td><td><code>maxMemory</code> / <code>--max-memory</code></td><td><code>max_memory_mb</code></td><td><code>maxMemoryMb</code></td><td><code>MaxMemory</code></td><td>相对基础内存的增量须为 <code>128</code> MiB 的整数倍</td></tr>
+                            <tr><td>模板基础 rootfs</td><td><code>writableLayerSize</code> / <code>--writable-layer-size</code></td><td><code>writable_layer_size</code></td><td><code>writableLayerSize</code></td><td><code>WritableLayerSize</code></td><td>Kubernetes 容量字符串，如 <code>"2Gi"</code></td></tr>
+                            <tr><td>沙箱 CPU</td><td><code>cpu</code></td><td><code>cpu_count</code></td><td><code>cpuCount</code></td><td><code>CPU</code></td><td>毫核，整核</td></tr>
+                            <tr><td>沙箱内存</td><td><code>memory</code></td><td><code>memory_mb</code></td><td><code>memoryMb</code></td><td><code>Memory</code></td><td>MiB，增量 128 对齐</td></tr>
+                            <tr><td>沙箱 Rootfs</td><td><code>rootfsSize</code></td><td><code>rootfs_size</code></td><td><code>rootfsSize</code></td><td><code>RootfsSize</code></td><td><code>512Mi</code> 步进，最大 <code>1Pi</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <pre><code><span class="c"># 模板：基础 2C/1GiB，最高可扩到 8C/4GiB</span>
+Template.build(cpu_count=<span class="n">2000</span>, memory_mb=<span class="n">1024</span>,
+               max_cpu_count=<span class="n">8000</span>, max_memory_mb=<span class="n">4096</span>)
+
+<span class="c"># 沙箱：创建时扩到 4C/2GiB，根盘 20GiB</span>
+Sandbox.create(template=<span class="s">"python-resizable"</span>, cpu_count=<span class="n">4000</span>,
+               memory_mb=<span class="n">2048</span>, rootfs_size=<span class="s">"20Gi"</span>)</code></pre>
+
+                <h3>12.2 边界与限制</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>维度</th><th>限制</th></tr></thead>
+                        <tbody>
+                            <tr><td>方向</td><td>只能向上：<code>template.cpu ≤ cpu ≤ maxCpu</code>、<code>template.memory ≤ memory ≤ maxMemory</code>；不能缩到基础规格以下</td></tr>
+                            <tr><td>CPU / 内存热插拔</td><td>仅 <b>x86_64</b> 宿主机；ARM64 拒绝。CPU 必须整核；内存增量按 128MiB 对齐</td></tr>
+                            <tr><td>内存热插槽</td><td>Cloud Hypervisor 单 VM 最多 8 个 ACPI 内存热插槽；同一快照链最多 8 次连续内存扩容，第 9 次报 <code>NoSlotAvailable</code>。继续扩容需新建基础模板，或用 fs-only 快照重置插槽</td></tr>
+                            <tr><td>Rootfs</td><td>不需要模板声明上限；任意模板或完整快照都可传 <code>rootfsSize</code>。等于基线是幂等，小于基线被拒绝。只扩当前沙箱私有 CoW 根卷，不影响共享模板、源快照和其他沙箱</td></tr>
+                            <tr><td>Rootfs 后端</td><td>支持 XFS/JFS（<code>XfsCow</code> 上的 ext4）与 Cubestor（<code>HybridStore</code> 上的 ext4）；<b>S3 后端不支持</b>；基于 fs-only 快照创建时拒绝扩容</td></tr>
+                            <tr><td>生命周期</td><td><code>pause</code> / <code>resume</code> 保留扩容规格；故障冷重启按扩容规格拉起；<code>commit</code> / 创建快照会把扩容规格提升为新基线，max 上限不变</td></tr>
+                            <tr><td>快照影响</td><td>内存扩容后首次 <code>pause</code> 或打快照会退化为全量内存快照，写入量与耗时增加；完成一次后同规格后续恢复走增量</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>12.3 开销：上限声明与扩容创建</h3>
+                <p>声明 <code>maxCpu</code> / <code>maxMemory</code> <strong>不会预占</strong>宿主机资源：不提前创建 vCPU 线程、不提前分配物理内存、不按最大内存扣减调度配额，快照恢复延迟只增加数毫秒。但 Guest 内核与 VMM 有元数据开销：</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>模板上限（基础 1C/1GiB）</th><th>Guest 内存可用量</th><th>宿主机 VMM RSS</th><th>宿主机线程</th></tr></thead>
+                        <tbody>
+                            <tr><td>不声明 max</td><td>约 666 MiB</td><td>约 135 MiB</td><td>24</td></tr>
+                            <tr><td><code>16C/1G</code></td><td>约 664 MiB</td><td>约 138 MiB</td><td>24</td></tr>
+                            <tr><td><code>64C/8G</code></td><td>约 637 MiB</td><td>约 144 MiB</td><td>23</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <ul>
+                    <li><code>maxCpu</code> 每增加 1 个 possible vCPU 约消耗 <code>~0.5 MiB</code> Guest 内存；从 1C 提到 64C 约减少 Guest <code>MemAvailable</code> <code>~30 MiB</code>、增加宿主机 VMM RSS <code>~15 MiB</code>。小内存模板（256–512MiB）不要盲目设 64C。</li>
+                    <li><code>maxMemory</code> 扩容前开销几乎可忽略；注意 128MiB 对齐与 8 个插槽限制。</li>
+                    <li>扩容创建耗时（x86_64 XFS 节点、本地已有模板）：仅扩内存约 <code>+50–60ms</code>；扩 CPU 约 <code>+150ms</code>；同时扩约 <code>+220ms</code>。对 50ms 级冷启极敏感的高频大规格档位，建议保留独立基础模板；低频多档位场景用一份可扩容模板更省维护。</li>
+                </ul>
+
+                <div class="warning"><strong>扩容创建时，热插拔在 <code>postStart</code>、就绪探针和 SDK 命令之前完成。</strong>因此初始化脚本看到的就是最终规格；若脚本依赖 <code>nproc</code> 或 <code>MemTotal</code>，无需自己等待热插拔。Rootfs 扩容由 CubeMaster 校验配额 → hypervisor 更新 virtio-blk 容量 → Guest 内 <code>cube-agent</code> 在线扩 ext4 并校验，全部完成后才交付沙箱。</div>
+
+                <div class="memory-grid">
+                    <div class="memory-card"><b>一个模板多档</b>基础 cpu/memory + 上限 maxCpu/maxMemory；创建时向上覆盖。</div>
+                    <div class="memory-card"><b>只能扩不能缩</b>CPU 整核、内存 128MiB 对齐；ARM64 不支持热插拔。</div>
+                    <div class="memory-card"><b>8 个插槽</b>同一快照链最多 8 次内存扩容，第 9 次 <code>NoSlotAvailable</code>。</div>
+                    <div class="memory-card"><b>Rootfs</b>512Mi 步进、最大 1Pi；S3 后端与 fs-only 快照创建时拒绝。</div>
+                </div>
+            </section>
+
+            <!-- ============ 13 ============ -->
             <section class="concept-section" id="pitfalls">
-                <h2><span class="section-num">11</span>易错点、记忆卡片与自测</h2>
+                <h2><span class="section-num">13</span>易错点、记忆卡片与自测</h2>
 
                 <h3>易错点</h3>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>易错点</th><th>正确做法</th></tr></thead>
                         <tbody>
-                            <tr><td>把模板当成「就是个 Docker 镜像」</td><td>模板 = 镜像 + 构建产物 + 就绪探针 + 分发；镜像只是原料</td></tr>
-                            <tr><td>手写入口忘了 <code>-isnotfc</code></td><td>envd 会去查不存在的 Firecracker MMDS，导致超时 / init 失败；用 <code>cube-entrypoint.sh</code> 或手动加</td></tr>
+                            <tr><td>把模板当成「就是个 Docker 镜像」</td><td>模板 = OCI rootfs + 预热 MicroVM 快照 + 运行配置；探针决定何时固化，分发决定节点可用</td></tr>
+                            <tr><td>改了 <code>--env/--probe/--expose-port</code> 就以为会重建 rootfs</td><td>指纹只含镜像 digest、<code>--user</code>、CubeEgress CA、注入 envd；这些字段变更复用同一 <code>artifact_id</code></td></tr>
+                            <tr><td>手写入口忘了 <code>-isnotfc</code></td><td>原 Go envd 会去查不存在的 Firecracker MMDS，导致超时 / init 失败；用 <code>cube-entrypoint.sh</code> 或手动加（<code>cube-envd</code> 不受此约定约束）</td></tr>
                             <tr><td>探活返回 200 就当通过</td><td>envd <code>/health</code> 必须返回 <code>204</code>，其它状态码都不算</td></tr>
                             <tr><td>预热模板用 <code>49983/health</code> 当完成信号</td><td>那只说明 envd 就绪；应用预热要用自己的 <code>/readyz</code> 等真实就绪端点</td></tr>
                             <tr><td><code>tpl commit --file</code> 以为是改几个字段</td><td>它是<strong>整体替换</strong>，不是合并；只想保存现状就别传 <code>--file</code></td></tr>
@@ -1171,18 +1339,22 @@ asyncio.run(main())</code></pre>
                             <tr><td>用 <code>commands.run</code> 读模板 <code>--env</code></td><td>envd 不继承 OCI process envs，读不到；<code>run_code</code> 才可见</td></tr>
                             <tr><td>用明文 HTTP 仓库不加 <code>http://</code></td><td>会报 <code>server gave HTTP response to HTTPS client</code></td></tr>
                             <tr><td>把不可信 MCP 服务和敏感凭据放同一沙箱</td><td>同沙箱服务无隔离，可互读 <code>envs</code> 与 Token</td></tr>
+                            <tr><td>以为 <code>postStart</code> 可以跑几分钟</td><td>同一沙箱所有容器共享 10 秒预算，非零或超时会让沙箱创建失败；<code>preStop</code> 钩子+SIGTERM+退出合计最多 5 秒</td></tr>
+                            <tr><td>用 <code>--backend s3</code> 做新部署</td><td>CubeS3lvol 已废弃、v1.0.0 移除；跨机用 <code>--backend cubestor</code>（或 jfs）</td></tr>
+                            <tr><td>以为动态规格可以缩容或无限扩容</td><td>只能向上；CPU 整核、内存 128MiB 对齐；ARM64 不支持热插拔；同一快照链最多 8 次内存扩容</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <h3>记忆卡片</h3>
                 <div class="memory-grid">
-                    <div class="memory-card"><b>模板公式</b>模板 = 镜像 + 构建产物 + 就绪探针 + 分发。</div>
-                    <div class="memory-card"><b>构建四阶段</b>PULLING → BUILDING → DISTRIBUTING → READY。</div>
+                    <div class="memory-card"><b>模板公式</b>OCI rootfs + 预热 MicroVM 快照 + 沙箱运行配置；探针决定固化时机。</div>
+                    <div class="memory-card"><b>构建六阶段</b>PULLING → UNPACKING → BUILDING_EXT4 → DISTRIBUTING → CREATING_TEMPLATE → READY。</div>
+                    <div class="memory-card"><b>指纹口径</b>镜像 digest + <code>--user</code> + CubeEgress CA + 注入 envd；其余配置变更复用 artifact。</div>
                     <div class="memory-card"><b>三种制作</b>OCI 镜像 / 自定义镜像 BYOI / 运行中沙箱 commit。</div>
-                    <div class="memory-card"><b>必带参数</b><code>envd -port 49983 -isnotfc</code>，缺 <code>-isnotfc</code> 必翻车。</div>
-                    <div class="memory-card"><b>探活硬指标</b>envd <code>/health</code> 必须 <code>204</code>，不是 200。</div>
-                    <div class="memory-card"><b>预热诀窍</b>先 503 后 200；就绪端点要代表真正初始化完成。</div>
+                    <div class="memory-card"><b>探活硬指标</b>envd <code>/health</code> 必须 <code>204</code>，不是 200；只有被探测端口有创建即就绪保证。</div>
+                    <div class="memory-card"><b>钩子预算</b>postStart 10 秒共享、失败即创建失败；preStop 合计 5 秒、失败仍删除。</div>
+                    <div class="memory-card"><b>动态规格</b>基础规格 + max 上限；创建时向上扩；8 个内存插槽；rootfs 512Mi 步进。</div>
                     <div class="memory-card"><b>别名规则</b>小写字母/数字/连字符，1–64 位，禁 <code>tpl-</code>/<code>snap-</code>，一模板一别名。</div>
                     <div class="memory-card"><b>MCP 优先级</b>template → <code>mcp-gateway</code> 别名 → <code>CUBE_TEMPLATE_ID</code> → 失败。</div>
                 </div>
@@ -1201,6 +1373,9 @@ asyncio.run(main())</code></pre>
                     <details>
                         <summary>3. 为什么创建沙箱时用 <code>Sandbox.create(envs={...})</code> 注入的变量，<code>commands.run</code> 能看到，但默认 <code>run_code</code> 看不到？</summary>
                         <p><code>commands.run</code> 经 envd 处理，会带上沙箱级 envs；而 <code>run_code</code> 走 lightweight code interpreter / Jupyter kernel，默认不会把 envd 中的沙箱环境变量注入 Jupyter kernel。若希望 <code>run_code()</code> 自动继承 <code>Sandbox.create(envs=...)</code>，需使用仓库的 <code>run-code-env-inheritance</code> 派生镜像。</p>
+                    <details>
+                        <summary>4. 模板基础为 2C/2GiB、maxCpu=8C，连续 9 次在同一快照链上扩容内存会怎样？</summary>
+                        <p>第 9 次会在恢复扩容阶段报 <code>NoSlotAvailable</code>。Cloud Hypervisor 单 VM 最多 8 个 ACPI 内存热插槽，每次基于 VM 快照扩内存占用 1 个插槽并随派生快照保留。继续扩容需新建基础模板，或用 fs-only 快照重置插槽（注意 fs-only 快照创建时不允许再扩 rootfs）。</p>
                     </details>
                 </div>
             </section>

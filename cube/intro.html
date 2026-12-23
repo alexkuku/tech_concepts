@@ -99,7 +99,7 @@
                 <div class="page-meta">
                     <span>📖 预计 25 分钟</span>
                     <span>🎯 难度：入门</span>
-                    <span>🧩 覆盖 3 个官方页面</span>
+                    <span>🧩 覆盖 5 个官方页面</span>
                 </div>
             </div>
 
@@ -123,7 +123,7 @@
 
                 <p class="lead">CubeSandbox 是<strong>专为 AI Agent 打造的开源 MicroVM 沙箱基础设施</strong>——既能安全执行不可信代码，也能托管长驻 Agent 进程与有状态服务。它基于 RustVMM + KVM 构建，每个沙箱都是一个<strong>具备独立内核的硬件隔离 MicroVM</strong>。</p>
 
-                <p>一句话记住三个硬指标：冷启动不到 <strong>60ms</strong>、单实例 VMM 额外内存消耗不足 <strong>5MB</strong>、原生同时支持 <strong>x86_64 与 ARM64</strong> 双架构。核心系统在开源前已在腾讯云生产环境规模化验证。</p>
+                <p>一句话记住三个硬指标：冷启动亚 <strong>60ms</strong>、单实例 VMM 额外内存消耗不足 <strong>5MB</strong>、原生同时支持 <strong>x86_64 与 ARM64</strong> 双架构。核心系统在开源前已在腾讯云生产环境规模化验证。文中的 41ms、92.4ms、512 个/秒等具体数字属于历史基准，用于建立量级直觉；当前版本请以官方性能页和本地实测为准。</p>
 
                 <h3>它解决什么问题</h3>
                 <ul>
@@ -138,20 +138,21 @@
                     <div class="arch-layer">
                         <div class="arch-box security">对比 Docker<small>不是容器：每个沙箱独立内核，无共享内核逃逸风险</small></div>
                         <div class="arch-box data">对比传统 VM<small>更轻更快：亚 60ms 冷启动，VMM 内存不足 5MB</small></div>
-                        <div class="arch-box control">对比 E2B<small>SDK 级兼容：替换环境变量即切换，业务零改动</small></div>
+                        <div class="arch-box control">对比 E2B<small>协议级兼容：替换环境变量即切换，业务零改动</small></div>
                     </div>
                 </div>
 
                 <p>更准确地说，CubeSandbox 把自己定位为 <strong>E2B 的可私有化替代</strong>：对外暴露 E2B 兼容的 REST API，对内用 MicroVM 提供硬件级隔离。因此既复用了 Docker 生态的镜像与编排习惯，又拿到了接近虚拟机的隔离强度。</p>
 
-                <h3>能力全景：四个维度</h3>
+                <h3>能力全景：五个维度</h3>
                 <div class="arch-diagram">
                     <div class="arch-label">CubeSandbox 能力全景</div>
                     <div class="arch-layer">
                         <div class="arch-box security">隔离<small>独立内核 MicroVM · KVM + eBPF 双重边界</small></div>
-                        <div class="arch-box teal">生命周期<small>暂停 / 恢复 · 快照 / 克隆 / 回滚</small></div>
+                        <div class="arch-box teal">生命周期<small>暂停 / 恢复 · 快照 / 克隆 / 回滚 · TTL</small></div>
                         <div class="arch-box network">网络<small>CubeEgress · L7 出口管控 · 沙箱互访</small></div>
-                        <div class="arch-box compute">部署<small>PVM · 裸金属 · K8s · Terraform</small></div>
+                        <div class="arch-box storage">存储<small>Cubestor 跨机 · Volume 热挂载</small></div>
+                        <div class="arch-box compute">部署<small>PVM · 裸金属 · 源码 · 多机 · K8s · 混合</small></div>
                     </div>
                 </div>
             </section>
@@ -162,15 +163,15 @@
                 <p>官方把优势归纳为四组：<strong>极速启动与硬件级隔离</strong>、<strong>面向 Agent 的生命周期与状态原语</strong>、<strong>零信任网络与存储</strong>、<strong>极简部署与生产级运维</strong>。下面先把最能代表性能的数字摆在一起。</p>
 
                 <div class="stat-grid">
-                    <div class="stat"><div class="stat-value">41ms</div><div class="stat-label">单并发冷启动均值</div></div>
-                    <div class="stat"><div class="stat-value">512 个/秒</div><div class="stat-label">创建吞吐（50 并发）</div></div>
+                    <div class="stat"><div class="stat-value">41ms</div><div class="stat-label">单并发冷启动均值（历史基准）</div></div>
+                    <div class="stat"><div class="stat-value">512 个/秒</div><div class="stat-label">创建吞吐（历史基准）</div></div>
                     <div class="stat"><div class="stat-value">&lt; 5MB</div><div class="stat-label">单实例 VMM 额外内存</div></div>
                     <div class="stat"><div class="stat-value">数千</div><div class="stat-label">单节点可承载实例</div></div>
                     <div class="stat"><div class="stat-value">100ms 级</div><div class="stat-label">暂停后透明唤醒</div></div>
                     <div class="stat"><div class="stat-value">x86_64 + ARM64</div><div class="stat-label">全栈原生双架构</div></div>
                 </div>
 
-                <p class="table-caption">以上数据来自官方 CubeBench v0.7.3 裸金属实测，具体测试条件以官方性能基准页为准。</p>
+                <p class="table-caption">41ms、92.4ms、512 个/秒等数字来自 v0.7.3 CubeBench 裸金属口径，是历史基准，非 v0.9.0 实测；以官方性能页和本地实测为准。</p>
 
                 <div class="table-wrap">
                     <table class="feature-table">
@@ -180,7 +181,7 @@
                         <tbody>
                             <tr>
                                 <td>⚡ 极速冷启动</td>
-                                <td>单并发均值 <code>41ms</code>；50 并发均值 <code>92.4ms</code>、P95 <code>121.9ms</code>；吞吐 <code>512 个/秒</code></td>
+                                <td>单并发均值 <code>41ms</code>；50 并发均值 <code>92.4ms</code>、P95 <code>121.9ms</code>；吞吐 <code>512 个/秒</code>（均为历史基准）</td>
                                 <td>基于预快照池化与 <strong>CubeCoW</strong> 写时复制</td>
                             </tr>
                             <tr>
@@ -209,26 +210,51 @@
                                 <td>回滚到任意保存状态、从同一检查点分叉、FS-only 快照</td>
                             </tr>
                             <tr>
+                                <td>⏳ 快照 TTL</td>
+                                <td>按 TTL 自动过期</td>
+                                <td>为快照设置存活时间，到期自动清理，避免长期堆积占用存储</td>
+                            </tr>
+                            <tr>
+                                <td>🔔 异步事件</td>
+                                <td>16 类生命周期事件 Webhook</td>
+                                <td>内存队列异步投递，事件失败不影响生命周期操作；请求不带签名，接收端需自行鉴权与防重放</td>
+                            </tr>
+                            <tr>
+                                <td>🎛️ 动态规格</td>
+                                <td>运行中调整 CPU / 内存 / Rootfs</td>
+                                <td>同一模板按需扩容，无需重建沙箱</td>
+                            </tr>
+                            <tr>
                                 <td>🌐 零信任网络</td>
                                 <td>L7 域名白名单 + 凭据动态注入</td>
                                 <td>敏感密钥留在控制面，永不进入沙箱 / 模型上下文 / 日志</td>
                             </tr>
                             <tr>
                                 <td>💾 解耦 Volume</td>
-                                <td>兼容 E2B 标准 Volume 框架</td>
-                                <td>插件形式接入 S3、COS、JuiceFS、NFS 等后端</td>
+                                <td>运行中热挂载 · S3 预签名直读</td>
+                                <td>兼容 E2B 标准 Volume 框架，插件形式接入 S3、COS、JuiceFS、NFS 等后端</td>
+                            </tr>
+                            <tr>
+                                <td>🗄️ 跨机存储</td>
+                                <td><code>Cubestor</code> 本地盘 + 共享层</td>
+                                <td>单机原生 KVM 仍默认本地 <code>xfs</code>；跨机暂停 / 快照用 Cubestor 或 JuiceFS</td>
+                            </tr>
+                            <tr>
+                                <td>🧩 可选数据面</td>
+                                <td><code>cube-envd</code>（Rust，E2B 兼容）</td>
+                                <td>负责健康检查、命令执行、PTY 与文件操作；已集成进基础镜像与模板构建</td>
                             </tr>
                             <tr>
                                 <td>🚀 极简部署</td>
-                                <td>一键脚本，几分钟拉起</td>
-                                <td>PVM / 裸金属 / 多机 / Kubernetes / 腾讯云 Terraform</td>
+                                <td>一键脚本或 Helm Chart</td>
+                                <td>PVM / 裸金属 / 源码构建 / 多机集群 / K8s / 混合部署</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="info">
-                    <strong>怎么读这张表：</strong>前三行是「为什么快且安全」的根因，中间两行是「Agent 友好」的状态能力，最后三行是「能上生产」的工程保障。后续章节会分别展开生命周期、快照、网络与存储。
+                    <strong>怎么读这张表：</strong>前三行是「为什么快且安全」的根因；中间几行是「Agent 友好」的状态与事件能力；靠后的存储、数据面与部署三行是「能上生产」的工程保障。后续章节会分别展开生命周期、快照、网络与存储。
                 </div>
             </section>
 
@@ -244,14 +270,14 @@
                         </thead>
                         <tbody>
                             <tr><td><strong>隔离级别</strong></td><td>低（共享内核 Namespace）</td><td>高（独立内核）</td><td><span class="check">✓</span> 硬件级强隔离（独立内核 + eBPF）</td></tr>
-                            <tr><td><strong>启动速度</strong></td><td>约 200ms</td><td>秒至分钟级</td><td><span class="check">✓</span> 亚 60ms（单并发均值 41ms）</td></tr>
+                            <tr><td><strong>启动速度</strong></td><td>约 200ms</td><td>秒至分钟级</td><td><span class="check">✓</span> 亚 60ms（单并发均值 41ms，历史基准）</td></tr>
                             <tr><td><strong>内存开销</strong></td><td>低（共享内核）</td><td>高（完整 Guest OS）</td><td><span class="check">✓</span> 超低（VMM &lt; 5MB，CoW 共享页）</td></tr>
                             <tr><td><strong>单机部署密度</strong></td><td>高</td><td>低</td><td><span class="check">✓</span> 高（单节点可达数千实例）</td></tr>
                             <tr><td><strong>自动暂停 / 恢复</strong></td><td>需自行编排</td><td>手动挂起，恢复较慢</td><td><span class="check">✓</span> 平台原生托管（百毫秒级恢复）</td></tr>
                             <tr><td><strong>快照 / 克隆 / 回滚</strong></td><td>仅文件系统层，难留内存态</td><td>支持（秒至分钟级）</td><td><span class="check">✓</span> 百毫秒级（全状态 / FS-only）</td></tr>
-                            <tr><td><strong>跨机暂停 / 恢复</strong></td><td>需自行迁移</td><td>需共享存储与热迁移方案</td><td><span class="check">✓</span> JuiceFS / S3 后端（Preview）</td></tr>
-                            <tr><td><strong>E2B SDK 兼容</strong></td><td><span class="cross">✗</span> 无</td><td><span class="cross">✗</span> 无</td><td><span class="check">✓</span> 即插即用（零代码改动）</td></tr>
-                            <tr><td><strong>Agent 托管</strong></td><td>需自行搭建</td><td>需自行搭建</td><td><span class="check">✓</span> 原生支持（AgentHub，Preview）</td></tr>
+                            <tr><td><strong>跨机暂停 / 恢复</strong></td><td>需自行迁移</td><td>需共享存储与热迁移方案</td><td><span class="check">✓</span> Cubestor / JuiceFS 共享后端（原生 xfs 仅限源节点）</td></tr>
+                            <tr><td><strong>E2B SDK 兼容</strong></td><td><span class="cross">✗</span> 无</td><td><span class="cross">✗</span> 无</td><td><span class="check">✓</span> 即插即用（已验证 Python SDK 2.15.0–2.62.0）</td></tr>
+                            <tr><td><strong>长驻 Agent / 有状态服务</strong></td><td>需自行搭建</td><td>需自行搭建</td><td><span class="check">✓</span> 原生托管（暂停恢复 + Volume + Webhook）</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -264,20 +290,22 @@
             <section class="concept-section" id="architecture">
                 <h2><span class="section-num">4</span>架构速览：核心组件职责</h2>
 
-                <p>CubeSandbox 采用「控制面 + 计算面 + 沙箱运行时」分层。一次沙箱请求从入口代理进入，经调度下发到节点上的 Cubelet，最终由 RustVMM + KVM 拉起一个独立内核的 MicroVM。下图按层梳理主要组件，便于后续定位问题。</p>
+                <p>CubeSandbox 采用「控制面 + 计算面 + 沙箱运行时」分层。一次沙箱请求从入口代理进入，经调度下发到节点上的 Cubelet，最终由 RustVMM + KVM 拉起一个独立内核的 MicroVM。CubeOps 负责节点注册与故障下线，Cubestor 负责跨机共享存储。下图按层梳理主要组件，便于后续定位问题。</p>
 
                 <div class="arch-diagram">
                     <div class="arch-label">控制面 Control Plane</div>
                     <div class="arch-layer">
-                        <div class="arch-box network">CubeProxy<small>TLS（mkcert）+ CoreDNS 域名路由</small></div>
-                        <div class="arch-box control">E2B 兼容 API<small>REST，监听 3000 端口</small></div>
-                        <div class="arch-box control">CubeMaster<small>调度与编排</small></div>
+                        <div class="arch-box network">CubeProxy<small>TLS + 域名路由 · 80 / 443 / 9090</small></div>
+                        <div class="arch-box control">cube-api<small>E2B 兼容 REST · 3000</small></div>
+                        <div class="arch-box control">CubeMaster<small>调度与编排 · 8089</small></div>
+                        <div class="arch-box control">CubeOps<small>节点注册与运维 · 3010</small></div>
                     </div>
-                    <div class="arch-connector">↓ 下发 / 调度</div>
+                    <div class="arch-connector">↓ 调度下发 / 节点心跳</div>
                     <div class="arch-label">计算面 Compute</div>
                     <div class="arch-layer">
-                        <div class="arch-box compute">Cubelet<small>内置 network runtime</small></div>
-                        <div class="arch-box compute">CubeShim<small>宿主机进程</small></div>
+                        <div class="arch-box compute">Cubelet<small>节点代理 · network runtime</small></div>
+                        <div class="arch-box compute">CubeShim<small>宿主机进程 · hybrid-vsock</small></div>
+                        <div class="arch-box network">CubeEgress<small>L7 出口管控</small></div>
                     </div>
                     <div class="arch-connector">↓ 拉起 MicroVM</div>
                     <div class="arch-label">沙箱运行时 Sandbox</div>
@@ -285,13 +313,14 @@
                         <div class="arch-box primary">RustVMM + KVM<small>VMM 虚拟化底座</small></div>
                         <div class="arch-box security">MicroVM<small>独立 Guest OS 内核</small></div>
                         <div class="arch-box data">CubeCoW<small>写时复制 / 快照引擎</small></div>
+                        <div class="arch-box obs">cube-envd<small>可选 Rust 数据面</small></div>
                     </div>
-                    <div class="arch-connector">↓ 依赖</div>
+                    <div class="arch-connector">↓ 元数据 / 持久化</div>
                     <div class="arch-label">依赖服务 Dependencies</div>
                     <div class="arch-layer">
-                        <div class="arch-box data">MySQL / Redis<small>Docker Compose 管理</small></div>
-                        <div class="arch-box storage">Volume<small>解耦式持久化存储</small></div>
-                        <div class="arch-box security">CubeEgress<small>L7 出口管控</small></div>
+                        <div class="arch-box data">MySQL / Redis<small>控制面元数据</small></div>
+                        <div class="arch-box storage">Cubestor<small>跨机共享存储</small></div>
+                        <div class="arch-box storage">Volume<small>E2B Volume 框架</small></div>
                     </div>
                 </div>
 
@@ -301,23 +330,28 @@
                             <tr><th>组件</th><th>所在层次</th><th>职责</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><code>CubeProxy</code></td><td>控制面 / 入口</td><td>提供 TLS（mkcert 签发）与 CoreDNS 域名路由（<code>cube.app</code>），是外部请求的统一入口。</td></tr>
-                            <tr><td><code>E2B 兼容 API</code></td><td>控制面</td><td>对外暴露 E2B 兼容的 REST 接口，监听 <code>3000</code> 端口，让 E2B SDK 直接可用。</td></tr>
+                            <tr><td><code>CubeProxy</code></td><td>控制面 / 入口</td><td>提供 TLS 与域名路由（如 <code>cube.app</code>），是客户端访问沙箱的统一入口；监听 <code>80</code> / <code>443</code> / <code>9090</code>。</td></tr>
+                            <tr><td><code>cube-api</code></td><td>控制面</td><td>对外暴露 E2B 兼容的 REST 接口，监听 <code>3000</code> 端口，让 E2B SDK 直接可用。</td></tr>
                             <tr><td><code>CubeMaster</code></td><td>控制面</td><td>负责调度与编排；同时提供命令行工具 <code>cubemastercli</code>（如制作模板、查看进度）。</td></tr>
-                            <tr><td><code>Cubelet</code></td><td>计算面</td><td>节点侧代理，内置 network runtime，负责在本机创建与管理沙箱。</td></tr>
-                            <tr><td><code>CubeShim</code></td><td>计算面</td><td>以宿主机进程形式协同 Cubelet 管理沙箱进程生命周期。</td></tr>
+                            <tr><td><code>CubeOps</code></td><td>控制面</td><td>节点管理服务：Cubelet 通过 <code>:3010</code> 注册与心跳，提供节点列表、隔离、<code>mark-down</code> 与 <code>evacuate</code> 等故障下线能力。</td></tr>
+                            <tr><td><code>CubeTemplateCenter</code></td><td>控制面</td><td>模板构建与分发：接收 <code>cubemastercli</code> 的构建任务，产出并同步模板到计算节点。</td></tr>
+                            <tr><td><code>cube-webui</code></td><td>控制面</td><td>Web 控制台，默认 <code>12088</code> 端口，反代 CubeOps / cube-api 的运维接口。</td></tr>
+                            <tr><td><code>Cubelet</code></td><td>计算面</td><td>节点侧代理，内置 network runtime，负责在本机创建与管理沙箱，并按宿主机容量维护 cgroup 池与 TAP 设备池。</td></tr>
+                            <tr><td><code>CubeShim</code></td><td>计算面</td><td>以宿主机进程形式协同 Cubelet 管理沙箱进程生命周期，并通过 hybrid-vsock 与 guest 通信。</td></tr>
+                            <tr><td><code>CubeEgress</code></td><td>计算面</td><td>出网安全代理：L7 域名白名单、凭据动态注入与审计，通常随计算节点部署。</td></tr>
                             <tr><td><code>RustVMM + KVM</code></td><td>沙箱运行时</td><td>虚拟化底座：RustVMM 驱动 KVM，拉起并运行 MicroVM。</td></tr>
                             <tr><td><code>MicroVM</code></td><td>沙箱运行时</td><td>每个沙箱一个独立 Guest OS 内核，硬件级隔离不可信代码。</td></tr>
-                            <tr><td><code>CubeCoW</code></td><td>沙箱运行时</td><td>Copy-on-Write 引擎，支撑秒级/百毫秒级快照、克隆与回滚。</td></tr>
-                            <tr><td><code>MySQL / Redis</code></td><td>依赖服务</td><td>通过 Docker Compose 管理，存放控制面元数据与状态。</td></tr>
-                            <tr><td><code>Volume</code></td><td>依赖服务</td><td>兼容 E2B 标准的解耦式存储框架，可插件化接入多种后端。</td></tr>
-                            <tr><td><code>CubeEgress</code></td><td>依赖服务</td><td>出网安全代理：L7 域名白名单、凭据动态注入与审计。</td></tr>
+                            <tr><td><code>CubeCoW</code></td><td>沙箱运行时</td><td>Copy-on-Write 引擎，支撑秒级 / 百毫秒级快照、克隆与回滚。</td></tr>
+                            <tr><td><code>cube-envd</code></td><td>沙箱运行时</td><td>可选的 Rust 沙箱数据面，E2B 协议兼容，负责健康检查、命令执行、PTY 与文件操作；已集成进基础镜像与模板构建，可按需替换原有 envd。</td></tr>
+                            <tr><td><code>MySQL / Redis</code></td><td>依赖服务</td><td>存放控制面元数据与状态；单机一键部署默认用 Docker Compose 管理，生产可换外部高可用实例。</td></tr>
+                            <tr><td><code>Cubestor</code></td><td>依赖服务</td><td>跨机存储引擎：本地盘承接稳态读写，共享层按需拉取，支撑跨节点暂停恢复、快照与故障迁移。单机原生 KVM 默认仍使用本地 <code>xfs</code>。</td></tr>
+                            <tr><td><code>Volume</code></td><td>依赖服务</td><td>兼容 E2B 标准的解耦式存储框架，支持运行中热挂载与 S3 预签名直读，可插件化接入多种后端。</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="note">
-                    <strong>说明：</strong>本页只按源文档列出的组件做职责速览。控制面与数据面的完整交互、各组件通信协议等细节，请以官方「架构概览」页面为准。
+                    <strong>说明：</strong>控制面组件在 K8s 或混合部署中通常拆分得更细；本表按核心职责归并。完整交互与通信协议请以官方「架构概览」页面为准。
                 </div>
             </section>
 
@@ -346,32 +380,37 @@
     <span class="k">print</span>(result)</code></pre>
 
                 <div class="success">
-                    <strong>核心结论：</strong>接入成本 = 两个环境变量。E2B 的 <code>Sandbox.create</code>、<code>run_code</code> 等调用完全不变，CubeSandbox 在协议层接管全部请求。
+                    <strong>核心结论：</strong>接入成本 = 两个环境变量。E2B 的 <code>Sandbox.create</code>、<code>run_code</code> 等调用完全不变，CubeSandbox 在协议层接管全部请求。官方已验证 E2B Python SDK <code>2.15.0 – 2.62.0</code> 全部通过。
+                </div>
+
+                <div class="warning">
+                    <strong>版本与扩展能力边界：</strong>E2B Python SDK <code>1.0.0 – 1.5.6</code> 不兼容，接入前先确认版本。MCP 网关、Volume 预签名、rollback 等 Cube 特有或扩展能力必须使用 <code>cubesandbox</code> SDK——官方 e2b Python SDK 把服务地址硬编码为 <code>e2b.cloud</code>，无法指向自建集群。
                 </div>
             </section>
 
             <section class="concept-section" id="e2b-compat">
                 <h2><span class="section-num">6</span>E2B 兼容性与已知差异</h2>
 
-                <p>CubeSandbox 原生兼容 E2B SDK，官方文档将「E2B 兼容性与差异」作为独立页面维护。下表只汇总源文档中<strong>明确确认</strong>的内容。</p>
+                <p>CubeSandbox 原生兼容 E2B 协议，官方按 SDK 版本维护逐版验证结果。接入前先确认两件事：<strong>E2B Python SDK 版本落在 2.15.0 – 2.62.0</strong>；需要 Cube 扩展能力时改用 <code>cubesandbox</code> SDK。</p>
 
                 <div class="table-wrap">
                     <table class="feature-table">
                         <thead>
-                            <tr><th>兼容性维度</th><th>源文档确认的内容</th></tr>
+                            <tr><th>兼容性维度</th><th>当前确认的内容</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>SDK 兼容范围</td><td>原生兼容 E2B SDK，覆盖至 <code>E2B 2.51.0+</code>（介绍页口径）；兼容页元信息给出 <code>1.0.0 – 2.62.0</code> 的逐版兼容矩阵范围。</td></tr>
-                            <tr><td>官方多语言 SDK</td><td>提供官方 <code>Python</code>、<code>Go</code>、<code>Node.js</code> SDK。</td></tr>
+                            <tr><td>Python SDK 兼容范围</td><td>官方验证 E2B Python SDK <code>2.15.0 – 2.62.0</code> 全部通过；<code>1.0.0 – 1.5.6</code> 不兼容。</td></tr>
+                            <tr><td>官方多语言 SDK</td><td>提供 <code>Python</code>、<code>Go</code>、<code>Node.js</code> SDK。</td></tr>
                             <tr><td>接入方式</td><td>替换环境变量即切换，业务代码零改动。</td></tr>
                             <tr><td>关键环境变量</td><td><code>E2B_API_URL</code>、<code>E2B_API_KEY</code>、<code>CUBE_TEMPLATE_ID</code>、<code>SSL_CERT_FILE</code>。</td></tr>
-                            <tr><td>Cube 扩展能力</td><td>在 E2B 标准之外提供 AgentHub（Preview）、CubeEgress、Volume 插件等扩展。</td></tr>
+                            <tr><td>Cube 扩展能力</td><td>MCP 网关、Volume 预签名直读、rollback、异步 Webhook 等扩展须使用 <code>cubesandbox</code> SDK；官方 e2b Python SDK 硬编码 <code>e2b.cloud</code>。</td></tr>
+                            <tr><td>可选数据面</td><td><code>cube-envd</code> 为 Rust 实现，E2B 协议兼容，已进入基础镜像与模板构建流程。</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="warning">
-                    <strong>已知差异（源文档缺失说明）：</strong>本地抓取的 <code>e2b-compatibility.md</code> 仅有页面元信息、几乎无正文，因此无法逐项列出 SDK 接口级的已知差异。两处版本口径也不完全一致（介绍页写 <code>2.51.0+</code>，兼容页元信息写 <code>1.0.0 – 2.62.0</code> 矩阵）。<strong>具体接口兼容与差异请以官方「E2B 兼容性矩阵」页面为准。</strong>
+                    <strong>两条硬边界：</strong>第一，SDK 版本低于 <code>1.6</code> 不可用，建议直接升级到 <code>2.15.0</code> 以上；第二，凡是要调用 Cube 独有能力，不要把官方 e2b SDK 指向自建集群——它的服务地址写死为 <code>e2b.cloud</code>，应改用 <code>cubesandbox</code> SDK。
                 </div>
             </section>
 
@@ -411,8 +450,12 @@
                     <strong>ARM64 注意：</strong>PVM 宿主机内核<strong>仅支持 x86_64</strong>。在 aarch64（ARM64）上请改用本身提供原生 KVM 的物理机 / 裸金属服务器，参考「裸金属部署」或「本地构建部署」。
                 </div>
 
+                <div class="info">
+                    <strong>新装默认值：</strong>当前版本的一键新装默认启用多副本 HA 控制面与 CubeProxy、默认使用 S3 制品存储、默认开启 Cubestor；PVM 默认内核为 <code>kernel-release-20261208-1</code>，请以发布页最新的 <code>kernel-release-*</code> 为准。
+                </div>
+
                 <h3>第一步：安装 PVM 宿主机内核</h3>
-                <p>到 Releases 页面下载 <code>kernel-release</code> 内核主包（RPM 系 <code>*.x86_64.rpm</code>，DEB 系 <code>*_amd64.deb</code>）。以 RPM 系为例：</p>
+                <p>到 Releases 页面下载 <code>kernel-release</code> 内核主包（RPM 系 <code>*.x86_64.rpm</code>，DEB 系 <code>*_amd64.deb</code>）。发布页当前最新为 <code>kernel-release-20261208-1</code>，以发布页为准。以 RPM 系为例：</p>
                 <pre><code><span class="c"># 安装内核包（--oldpackage 跳过版本号比较）</span>
 rpm -ivh --oldpackage kernel-*.rpm
 
@@ -461,6 +504,9 @@ cubemastercli tpl watch --job-id <span class="n">&lt;job_id&gt;</span></code></p
 apt update &amp;&amp; apt install -y python3 python3-pip
 pip config set global.index-url https://mirrors.ustc.edu.cn/pypi/simple
 pip install e2b-code-interpreter</code></pre>
+                <div class="tip">
+                    <strong>确认 SDK 版本：</strong>安装后运行 <code>pip show e2b</code>，确保 E2B Python SDK 位于 <code>2.15.0 – 2.62.0</code>；低于 <code>1.6</code> 的版本不兼容。需要 MCP 网关、Volume 预签名、rollback 等扩展时，改用 <code>cubesandbox</code> SDK。
+                </div>
 
                 <pre><code><span class="k">import</span> os
 <span class="k">from</span> e2b_code_interpreter <span class="k">import</span> Sandbox  <span class="c"># 直接使用 E2B SDK！</span>
@@ -524,7 +570,7 @@ pip install e2b-code-interpreter</code></pre>
                     <div class="card">
                         <span class="icon">🤖</span>
                         <h3>常驻有状态 Agent 与云端工作空间</h3>
-                        <p>借助自动暂停/恢复、Volume 持久化与安全出口代理，长期托管开发环境、数据库与专属 Agent 实例。</p>
+                        <p>借助自动暂停/恢复、Volume 热挂载、Cubestor 跨机存储与安全出口代理，长期托管开发环境、数据库与专属 Agent 实例；异步 Webhook 可把生命周期事件接进既有工单或计费系统。</p>
                     </div>
                     <div class="card">
                         <span class="icon">📊</span>
@@ -544,6 +590,15 @@ pip install e2b-code-interpreter</code></pre>
                 <div class="warning">
                     <strong>文件系统必须是 XFS：</strong>CubeSandbox 依赖 XFS reflink 实现 Copy-on-Write 快照。Ubuntu / Debian / WSL 默认 ext4，需把 XFS 挂到 <code>/data/cubelet</code>，否则模板与快照会异常。
                 </div>
+                <div class="warning">
+                    <strong>跨机恢复别指望本地 xfs：</strong>单机原生 KVM 默认的本地 <code>xfs</code> 后端只在源节点保存数据，不能跨机。跨节点暂停恢复、快照和故障迁移必须使用 <code>Cubestor</code> 或 JuiceFS 共享后端。
+                </div>
+                <div class="info">
+                    <strong>E2B SDK 有版本门槛：</strong>已验证通过的是 Python SDK <code>2.15.0 – 2.62.0</code>，<code>1.0.0 – 1.5.6</code> 不兼容。用到 MCP 网关、Volume 预签名、rollback 等扩展时，改用 <code>cubesandbox</code> SDK。
+                </div>
+                <div class="tip">
+                    <strong>Webhook 无签名：</strong>16 类生命周期事件通过内存队列异步投递，请求本身不带签名。接收端必须自行做鉴权、来源校验与幂等处理，不要把回调地址直接暴露到公网。
+                </div>
                 <div class="tip">
                     <strong>磁盘别卡在 50G：</strong>50 GB 只是下限；要制作多个模板或自定义镜像，建议 <code>200 GB</code> 及以上，避免构建中途空间不足。
                 </div>
@@ -557,9 +612,12 @@ pip install e2b-code-interpreter</code></pre>
                 <h3>记忆卡片</h3>
                 <div class="memory-grid">
                     <div class="memory-card"><b>一句话定位</b>专为 AI Agent 打造的开源 MicroVM 沙箱基础设施，基于 RustVMM + KVM。</div>
-                    <div class="memory-card"><b>三个硬指标</b>冷启动 &lt; 60ms（均值 41ms）· VMM 内存 &lt; 5MB · x86_64 / ARM64 双架构。</div>
-                    <div class="memory-card"><b>与 E2B 的关系</b>SDK 级兼容，改两个环境变量即可切换，业务代码零改动。</div>
-                    <div class="memory-card"><b>核心组件</b>CubeProxy（入口）· CubeMaster（调度）· Cubelet / CubeShim（计算）· CubeCoW（快照）。</div>
+                    <div class="memory-card"><b>三个硬指标</b>冷启动 &lt; 60ms（均值 41ms 为历史基准）· VMM 内存 &lt; 5MB · x86_64 / ARM64 双架构。</div>
+                    <div class="memory-card"><b>与 E2B 的关系</b>协议级兼容，已验证 Python SDK 2.15.0–2.62.0；改两个环境变量即可切换。</div>
+                    <div class="memory-card"><b>核心组件</b>CubeProxy（入口）· CubeMaster（调度）· CubeOps（节点管理）· Cubelet / CubeShim（计算）· CubeCoW（快照）。</div>
+                    <div class="memory-card"><b>CubeOps</b>节点管家：Cubelet 向 <code>:3010</code> 注册与心跳；故障节点先 <code>mark-down</code>，确认断电 / 断网后再 <code>evacuate</code>。</div>
+                    <div class="memory-card"><b>Cubestor</b>跨机存储引擎：本地盘承接稳态 IO，共享层按需拉取；单机原生 KVM 仍默认本地 <code>xfs</code>。</div>
+                    <div class="memory-card"><b>cube-envd</b>可选 Rust 沙箱数据面，E2B 协议兼容，负责健康检查、命令、PTY 与文件，已进基础镜像与模板构建。</div>
                     <div class="memory-card"><b>四步上手</b>PVM 内核 → 一键安装 → 制作模板 → 运行代码。</div>
                     <div class="memory-card"><b>关键前提</b>x86_64 + root + glibc ≥ 2.31 + <code>/data/cubelet</code> 为 XFS（≥ 50GB）。</div>
                 </div>
@@ -573,7 +631,7 @@ pip install e2b-code-interpreter</code></pre>
                     </details>
                     <details>
                         <summary>2. 已有 E2B 项目接入 CubeSandbox，最少需要做哪些改动？</summary>
-                        <p>无需改业务代码，只需设置 <code>E2B_API_URL</code>（指向本地 CubeSandbox，如 <code>http://127.0.0.1:3000</code>）与 <code>E2B_API_KEY</code>（本地填任意非空值）。完整示例还需 <code>CUBE_TEMPLATE_ID</code> 与 <code>SSL_CERT_FILE</code>。</p>
+                        <p>无需改业务代码，只需设置 <code>E2B_API_URL</code>（指向本地 CubeSandbox，如 <code>http://127.0.0.1:3000</code>）与 <code>E2B_API_KEY</code>（本地填任意非空值）。完整示例还需 <code>CUBE_TEMPLATE_ID</code> 与 <code>SSL_CERT_FILE</code>。前提是 E2B Python SDK 位于 <code>2.15.0 – 2.62.0</code>；若要用 MCP 网关、Volume 预签名、rollback 等扩展，则改用 <code>cubesandbox</code> SDK。</p>
                     </details>
                     <details>
                         <summary>3. 快速开始四步中，哪个环节容易被系统环境卡住？为什么？</summary>

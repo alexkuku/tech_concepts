@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CubeSandbox 学习指南 · 从入门到可观测性</title>
-    <meta name="description" content="CubeSandbox 中文学习指南：15 章提炼官方 69 个页面，用表格与架构图讲清 MicroVM 沙箱、部署、生命周期、快照、网络、存储与可观测性。">
+    <meta name="description" content="CubeSandbox v0.9.0 中文学习指南：15 章提炼官方 75 个核心页面，用表格与架构图讲清 MicroVM 沙箱、Cubestor 存储、部署、生命周期、快照、网络、存储与可观测性。">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4L58 18L32 32L6 18Z' fill='%238BB8E8'/%3E%3Cpath d='M6 18L32 32V60L6 46Z' fill='%2339619B'/%3E%3Cpath d='M58 18L32 32V60L58 46Z' fill='%235D99D4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
     <script src="navigation.js" defer></script>
@@ -24,8 +24,9 @@
                 </svg>
                 <span>CubeSandbox 学习指南</span>
             </h1>
-            <p class="subtitle">把官方 69 个页面提炼成 15 章：从 MicroVM 沙箱原理，到部署、生命周期、快照、网络、存储与可观测性</p>
+            <p class="subtitle">对齐 CubeSandbox v0.9.0：把官方 75 个核心页面提炼成 15 章，从 MicroVM 沙箱原理到 Cubestor 存储、部署、生命周期、快照、网络与可观测性</p>
             <div class="header-badges">
+                <span class="badge badge-outline">v0.9.0</span>
                 <span class="badge badge-outline">中文整理</span>
                 <span class="badge badge-outline">表格 + 架构图</span>
                 <span class="badge badge-outline">入门 → 可观测性</span>
@@ -99,10 +100,10 @@
                 <h1>先建立一张地图，再逐个击破</h1>
                 <p class="lead">
                     CubeSandbox 是专为 AI Agent 打造的开源 MicroVM 沙箱基础设施。它同时覆盖“安全执行不可信代码”和“托管常驻有状态服务”两类需求。
-                    这份指南把官方文档从「入门」到「可观测性与性能」的全部页面重新组织成 5 个阶段、15 章，目标是让你先看懂全局关系，再记住关键命令与边界条件。
+                    这份指南以 <b>v0.9.0</b> 为基准，把官方文档从「入门」到「可观测性与性能」的核心页面重新组织成 5 个阶段、15 章，目标是让你先看懂全局关系，再记住关键命令与边界条件。
                 </p>
                 <div class="page-meta">
-                    <span>📚 15 章 · 69 个官方页面</span>
+                    <span>📚 15 章 · 75 个核心页面</span>
                     <span>⏱ 精读约 6–8 小时</span>
                     <span>🎯 目标：能部署、能接入、能排障</span>
                     <span>🧭 建议顺序：从上到下</span>
@@ -127,6 +128,7 @@
                     <div class="stat-label">覆盖 5 大知识域</div>
                 </div>
             </div>
+            <p class="page-meta" style="margin-top:.75rem"><span>ℹ️ 以上 41ms / &lt;5MB / 512/s 为 v0.7.x 期 CubeBench 裸金属实测口径，用于建立量级直觉；v0.9.0 选型请以官方性能基准页与你所在环境的实测为准。</span></p>
 
             <div class="toc">
                 <h3>本页导航</h3>
@@ -155,17 +157,17 @@
                     </a>
                     <a class="path-item" href="deploy-basic.html">
                         <h3>把系统跑起来</h3>
-                        <p>PVM / 裸金属 / 源码构建 / 多机集群，选一条路线完成部署。</p>
+                        <p>PVM / 裸金属 / 源码 / 多机 / 混合部署，选一条路线完成部署。</p>
                         <span class="path-meta">第 02–04 章 · 约 90 分钟</span>
                     </a>
                     <a class="path-item" href="concepts.html">
                         <h3>掌握状态原语</h3>
-                        <p>生命周期、Webhook、QoS、模板、快照、克隆、回滚、跨机迁移。</p>
-                        <span class="path-meta">第 05–07 章 · 约 80 分钟</span>
+                        <p>生命周期、异步 Webhook、QoS、内存回收、动态规格、模板、快照 TTL、跨机迁移。</p>
+                        <span class="path-meta">第 05–07 章 · 约 90 分钟</span>
                     </a>
                     <a class="path-item" href="tutorials.html">
                         <h3>接入与安全</h3>
-                        <p>三语言 SDK、网络策略、CubeEgress、鉴权、Volume 存储。</p>
+                        <p>三语言 SDK、网络策略、CubeEgress、鉴权、Cubestor 与 Volume 热挂载。</p>
                         <span class="path-meta">第 08–11 章 · 约 100 分钟</span>
                     </a>
                     <a class="path-item" href="operations.html">
@@ -203,23 +205,27 @@
                             <a href="intro.html#quickstart">快速开始四步</a>
                             <a href="intro.html#e2b-compat">E2B 兼容性</a>
                             <a href="deploy-basic.html">PVM / 裸金属 / 源码 / 多机</a>
-                            <a href="k8s.html">Kubernetes + Helm</a>
-                            <a href="deploy-cloud.html">Terraform / 离线 / 开发环境</a>
+                            <a href="deploy-basic.html#hybrid">混合部署（生产推荐）</a>
+                            <a href="k8s.html">Kubernetes + Helm + nodeRollout</a>
+                            <a href="deploy-cloud.html">离线 / 开发环境 / 迁移</a>
                         </div>
                         <div class="kmap-col teal">
                             <h4>核心状态原语</h4>
                             <a href="concepts.html#lifecycle-ops">沙箱生命周期</a>
-                            <a href="concepts.html#webhooks">生命周期 Webhook</a>
+                            <a href="concepts.html#webhooks">异步生命周期 Webhook</a>
                             <a href="concepts.html#qos">QoS 资源控制</a>
+                            <a href="concepts.html#memory-reclaim">内存节省与回收</a>
                             <a href="templates.html">模板 Template</a>
-                            <a href="snapshots.html#snapshot">快照 Snapshot</a>
+                            <a href="templates.html#resize">动态 CPU / 内存 / Rootfs</a>
+                            <a href="snapshots.html#snapshot">快照 Snapshot 与 TTL</a>
                             <a href="snapshots.html#clone">克隆 Clone / 分叉 Fork</a>
-                            <a href="snapshots.html#cross-node">跨机迁移</a>
+                            <a href="snapshots.html#cross-node">跨机迁移与故障恢复</a>
                         </div>
                         <div class="kmap-col violet">
                             <h4>模板与镜像</h4>
                             <a href="templates.html#from-image">从 OCI 镜像制作模板</a>
                             <a href="templates.html#byoi">自定义模板镜像</a>
+                            <a href="templates.html#hooks">postStart / preStop 钩子</a>
                             <a href="templates.html#from-sandbox">运行中沙箱提交模板</a>
                             <a href="templates.html#prewarm">预热模板服务</a>
                             <a href="templates.html#env">环境变量可见性</a>
@@ -233,18 +239,18 @@
                             <a href="network.html#sandbox-to-sandbox">沙箱间互访</a>
                             <a href="network.html#restrict-public">限制公开访问</a>
                             <a href="network.html#https-domain">HTTPS 与域名</a>
-                            <a href="security.html#egress-chain">CubeEgress 安全代理</a>
-                            <a href="security.html#auth">API 鉴权</a>
+                            <a href="security.html#egress-chain">CubeEgress L7 代理</a>
+                            <a href="security.html#auth">API 鉴权与限流</a>
                             <a href="security.html#hardening">网络加固</a>
                         </div>
                         <div class="kmap-col red">
                             <h4>存储与运维观测</h4>
-                            <a href="storage.html">Volume 存储与插件</a>
-                            <a href="operations.html#cli">CLI 工具</a>
-                            <a href="operations.html#node-identity">节点操作</a>
-                            <a href="operations.html#services">服务管理与日志</a>
-                            <a href="operations.html#scheduler">调度器与插件</a>
-                            <a href="observability.html">可观测性部署</a>
+                            <a href="storage.html">Volume 与 Cubestor</a>
+                            <a href="storage.html#attach">运行中热挂载</a>
+                            <a href="storage.html#presign">S3 预签名直读</a>
+                            <a href="operations.html#node-identity">机型与节点下线</a>
+                            <a href="operations.html#ha">控制面 / 数据面高可用</a>
+                            <a href="observability.html">OTel 端到端可观测性</a>
                             <a href="metrics.html#cubeproxy">请求/资源/网络指标</a>
                             <a href="troubleshooting.html">故障排查</a>
                         </div>
@@ -289,15 +295,17 @@
                     </div>
                     <div class="arch-connector strong">↓ 节点级 gRPC</div>
                     <div class="arch-layer">
-                        <div class="arch-box compute wide">Cubelet<small>节点代理 · 沙箱生命周期 · 资源记账</small></div>
+                        <div class="arch-box compute wide">Cubelet<small>节点代理 · 本地空闲检测 · 资源记账</small></div>
                         <div class="arch-box compute">CubeShim<small>containerd Shim</small></div>
                         <div class="arch-box network">CubeVS<small>网络运行时</small></div>
+                        <div class="arch-box storage">Cubestor<small>本地盘 + 共享基线</small></div>
                     </div>
                     <div class="arch-connector strong">↓ KVM / RustVMM</div>
                     <div class="arch-layer">
-                        <div class="arch-box primary wide">MicroVM 沙箱<small>独立 Guest 内核 · CubeCoW 写时复制</small></div>
+                        <div class="arch-box primary wide">MicroVM 沙箱<small>独立 Guest 内核 · CoW 写时复制</small></div>
                         <div class="arch-box security">CubeEgress<small>L7 出网过滤 / 凭证注入</small></div>
-                        <div class="arch-box storage">Volume<small>挂载 S3 / COS / JuiceFS / NFS</small></div>
+                        <div class="arch-box storage">Volume<small>S3 / COS / JuiceFS / NFS</small></div>
+                        <div class="arch-box compute">cube-envd<small>可选 Rust 数据面</small></div>
                     </div>
                     <div class="arch-connector">↘ 指标 / 日志 / Trace</div>
                     <div class="arch-layer">
@@ -313,13 +321,15 @@
                         </thead>
                         <tbody>
                             <tr><td><code>CubeAPI</code></td><td>对外提供 E2B 兼容 API，做鉴权与请求编排</td><td>“前台”</td><td><a href="intro.html">01</a> / <a href="security.html#auth">10</a></td></tr>
-                            <tr><td><code>CubeMaster</code></td><td>集群大脑：调度、模板分发、节点管理</td><td>“调度中心”</td><td><a href="operations.html#scheduler">12</a></td></tr>
-                            <tr><td><code>Cubelet</code></td><td>节点代理：在宿主机上拉起/暂停/销毁沙箱</td><td>“节点管家”</td><td><a href="concepts.html">05</a> / <a href="metrics.html">14</a></td></tr>
+                            <tr><td><code>CubeMaster</code></td><td>集群大脑：调度、模板分发、节点管理、Webhook 投递</td><td>“调度中心”</td><td><a href="operations.html#scheduler">12</a></td></tr>
+                            <tr><td><code>Cubelet</code></td><td>节点代理：在宿主机上拉起/暂停/销毁沙箱，并本地检测空闲超时</td><td>“节点管家”</td><td><a href="concepts.html">05</a> / <a href="metrics.html">14</a></td></tr>
                             <tr><td><code>CubeShim</code></td><td>containerd Shim，衔接运行时与 VMM</td><td>“沙箱进程壳”</td><td><a href="troubleshooting.html#logs">15</a></td></tr>
                             <tr><td><code>CubeProxy</code></td><td>数据面入口，按 Host/Header 路由到沙箱</td><td>“流量门卫”</td><td><a href="network.html#https-domain">09</a> / <a href="metrics.html#cubeproxy">14</a></td></tr>
                             <tr><td><code>CubeVS</code></td><td>沙箱网络运行时，下发网络策略 map</td><td>“虚拟交换机”</td><td><a href="network.html#policy-fields">09</a></td></tr>
                             <tr><td><code>CubeEgress</code></td><td>L7 出网代理：域名白名单、凭证注入、审计</td><td>“出网安检”</td><td><a href="security.html#egress-chain">10</a></td></tr>
-                            <tr><td><code>CubeCoW</code></td><td>写时复制引擎，支撑快照/克隆/高密度</td><td>“复制魔术”</td><td><a href="snapshots.html">06</a></td></tr>
+                            <tr><td><code>CubeCoW</code></td><td>写时复制引擎，支撑快照/克隆/高密度共享页</td><td>“复制魔术”</td><td><a href="snapshots.html">06</a></td></tr>
+                            <tr><td><code>Cubestor</code></td><td>自研跨机存储引擎：本地盘承接稳态读写，共享层按需拉取</td><td>“本地盘 + 远端的双层”</td><td><a href="storage.html#cubestor">11</a> / <a href="snapshots.html#cross-node">06</a></td></tr>
+                            <tr><td><code>cube-envd</code></td><td>可选 Rust 沙箱守护进程，E2B 兼容，负责健康检查/命令/PTY/文件</td><td>“沙箱内小管家（Rust 版）”</td><td><a href="templates.html#byoi">07</a></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -343,23 +353,23 @@
                     </div>
                     <div class="arch-connector">↓ 挂载 Volume（S3 / COS / JuiceFS / NFS）　　↓ 出网策略（CubeVS → CubeEgress）</div>
                     <div class="arch-layer">
-                        <div class="arch-box storage">Volume<small>持久化 / 多沙箱共享</small></div>
+                        <div class="arch-box storage">Volume<small>持久化 / 热挂载 / 预签名直读</small></div>
                         <div class="arch-box network">网络策略<small>allow_out / deny_out / L7</small></div>
-                        <div class="arch-box obs">可观测性<small>指标 / 日志 / Trace</small></div>
+                        <div class="arch-box obs">可观测性<small>指标 / 日志 / OTel Trace</small></div>
                     </div>
-                    <div class="arch-connector">↓ 保存状态</div>
+                    <div class="arch-connector">↓ 保存状态（full 含内存 · fs-only 只含文件 · 可设 TTL）</div>
                     <div class="arch-layer">
-                        <div class="arch-box accent">快照 Snapshot<small>检查点 / 有效期</small></div>
+                        <div class="arch-box accent">快照 Snapshot<small>检查点 / TTL</small></div>
                         <div class="diagram-arrow">→</div>
                         <div class="arch-box teal">克隆 Clone<small>从同一检查点复制</small></div>
                         <div class="diagram-arrow">→</div>
                         <div class="arch-box teal">分叉 Fork<small>多分支探索</small></div>
                     </div>
-                    <div class="arch-connector">↓ 共享存储（JuiceFS / S3）</div>
+                    <div class="arch-connector">↓ 共享存储（Cubestor / JuiceFS）</div>
                     <div class="arch-layer">
                         <div class="arch-box control">源节点<small>暂停 / 快照</small></div>
                         <div class="diagram-arrow">→</div>
-                        <div class="arch-box data">共享存储<small>WAL / 增量页</small></div>
+                        <div class="arch-box data">共享层<small>CoW / 块级增量</small></div>
                         <div class="diagram-arrow">→</div>
                         <div class="arch-box control">目标节点<small>恢复 / 新建沙箱</small></div>
                     </div>
@@ -396,19 +406,24 @@
                             <tr><td><b>MicroVM</b></td><td>带独立 Guest 内核、由 KVM 硬件虚拟化隔离的轻量虚拟机</td><td>“每个沙箱一台小电脑”</td><td><a href="intro.html">01</a></td></tr>
                             <tr><td><b>PVM</b></td><td>运行在没有 /dev/kvm 的普通云服务器上的 KVM 变体</td><td>“无 KVM 也能跑”</td><td><a href="deploy-basic.html#pvm">02</a></td></tr>
                             <tr><td><b>CubeCoW</b></td><td>写时复制引擎，让快照/克隆/高密度共享页成为可能</td><td>“复制不拷贝”</td><td><a href="snapshots.html">06</a></td></tr>
+                            <tr><td><b>Cubestor</b></td><td>v0.9.0 自研跨机存储引擎：本地盘承接稳态读写，共享层按需拉取，CoW + 块级增量同步</td><td>“本地快、跨机也能搬”</td><td><a href="storage.html#cubestor">11</a></td></tr>
                             <tr><td><b>Template</b></td><td>从 OCI 镜像构建出的可复用沙箱基线，含就绪探针与分发产物</td><td>“沙箱的母版”</td><td><a href="templates.html">07</a></td></tr>
-                            <tr><td><b>Snapshot</b></td><td>沙箱在某一时刻的检查点，可在有效期内恢复</td><td>“时间机器”</td><td><a href="snapshots.html#snapshot">06</a></td></tr>
+                            <tr><td><b>Snapshot</b></td><td>沙箱在某一时刻的检查点；full 含内存、fs-only 只含文件，可设 TTL 自动过期</td><td>“时间机器”</td><td><a href="snapshots.html#snapshot">06</a></td></tr>
                             <tr><td><b>Clone / Fork</b></td><td>从快照复制新沙箱 / 从同一检查点分叉多条探索分支</td><td>“克隆舱 / 平行宇宙”</td><td><a href="snapshots.html#clone">06</a></td></tr>
                             <tr><td><b>Rollback</b></td><td>将沙箱恢复到某个快照状态</td><td>“读档”</td><td><a href="snapshots.html#rollback">06</a></td></tr>
                             <tr><td><b>QoS</b></td><td>模板级资源限制：CPU、内存、网络带宽、块设备 IO</td><td>“资源配额”</td><td><a href="concepts.html#qos">05</a></td></tr>
-                            <tr><td><b>Webhook</b></td><td>沙箱生命周期事件通知，支持去重与重试</td><td>“状态广播”</td><td><a href="concepts.html#webhooks">05</a></td></tr>
-                            <tr><td><b>Volume</b></td><td>与沙箱解耦的持久化存储，支持多沙箱挂载</td><td>“外接硬盘”</td><td><a href="storage.html">11</a></td></tr>
+                            <tr><td><b>Webhook</b></td><td>CubeMaster 异步推送的 16 类生命周期事件（沙箱/模板/快照/卷）；每 Master 内存队列、无签名、可能丢事件</td><td>“旁路广播”</td><td><a href="concepts.html#webhooks">05</a></td></tr>
+                            <tr><td><b>CubeOps</b></td><td>节点注册与管理入口（:3010）：机型、标签、隔离、故障下线与 evacuate</td><td>“节点人事部”</td><td><a href="operations.html#node-identity">12</a></td></tr>
+                            <tr><td><b>动态规格</b></td><td>模板声明 maxCpu/maxMemory，创建沙箱时向上扩 CPU/内存，并可传 rootfsSize 扩根盘</td><td>“一个模板多种规格”</td><td><a href="templates.html#resize">07</a></td></tr>
+                            <tr><td><b>内存回收</b></td><td>按需分页 + 同模板 CoW 共享 + Free Page Reporting 默认开启；DAMON 冷页回收按模板开启</td><td>“用多少给多少”</td><td><a href="concepts.html#memory-reclaim">05</a></td></tr>
+                            <tr><td><b>Volume</b></td><td>与沙箱解耦的持久化存储；支持运行中热挂载、NFS 插件与 S3 预签名直读</td><td>“可热插拔的外接硬盘”</td><td><a href="storage.html">11</a></td></tr>
                             <tr><td><b>CubeVS</b></td><td>沙箱网络运行时，负责下发网络策略与转发</td><td>“虚拟交换机”</td><td><a href="network.html#policy-fields">09</a></td></tr>
                             <tr><td><b>CubeEgress</b></td><td>L7 出网代理：域名白名单、未授权阻断、凭据注入、审计</td><td>“出网安检”</td><td><a href="security.html#egress-chain">10</a></td></tr>
                             <tr><td><b>CubeObservability</b></td><td>指标 + 日志 + 链路追踪的统一采集与展示栈</td><td>“三件套”</td><td><a href="observability.html">13</a></td></tr>
                             <tr><td><b>E2B 兼容</b></td><td>替换环境变量即可把现有 E2B 业务指向 CubeSandbox</td><td>“零代码迁移”</td><td><a href="intro.html#e2b-compat">01</a></td></tr>
-                            <tr><td><b>envd</b></td><td>沙箱内常驻的 agent 进程，提供健康检查、文件与命令执行能力</td><td>“沙箱内的小管家”</td><td><a href="templates.html#byoi">07</a></td></tr>
-                            <tr><td><b>WAL 镜像盘</b></td><td>CubeS3lvol 跨机快照所需的每节点写前日志盘</td><td>“迁移的账本”</td><td><a href="snapshots.html#cross-node">06</a></td></tr>
+                            <tr><td><b>机型</b></td><td>一组可互相跨机恢复内存快照的节点；绑定后豁免宿主内核小版本差异，但 CPU 哈希仍须一致</td><td>“同型号宿舍”</td><td><a href="operations.html#node-identity">12</a></td></tr>
+                            <tr><td><b>envd / cube-envd</b></td><td>沙箱内常驻数据面：健康检查、命令、PTY、文件；cube-envd 是 v0.9.0 可选 Rust 实现</td><td>“沙箱内的小管家”</td><td><a href="templates.html#byoi">07</a></td></tr>
+                            <tr><td><b>HybridStore</b></td><td>Cubestor 的存储后端形态，支持 ext4 rootfs 在线扩容；S3 后端不支持根盘扩容</td><td>“本地 + 共享”</td><td><a href="storage.html#cubestor">11</a></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -436,19 +451,19 @@
                 </div>
 
                 <div class="memory-grid">
-                    <div class="memory-card"><b>部署</b>没有 KVM 选 PVM；有 KVM 选裸金属；要改源码选本地构建；多节点生产选集群/K8s。</div>
-                    <div class="memory-card"><b>生命周期</b>创建 → 运行 → 空闲自动暂停 → 有请求自动恢复 → 超时销毁。暂停可恢复，销毁不可逆。</div>
-                    <div class="memory-card"><b>快照</b>Snapshot 保存检查点；Clone 复制新沙箱；Fork 从同一检查点分支；Rollback 读档。</div>
-                    <div class="memory-card"><b>网络</b>L3/L4 用网络策略；L7 域名与凭据用 CubeEgress；沙箱互访走 CubeProxy Host 路由或 hostIP:hostPort。</div>
-                    <div class="memory-card"><b>存储</b>Volume 双角色：Controller 管后端生命周期，Node 管挂载；两级引用计数归零才卸载。</div>
-                    <div class="memory-card"><b>观测</b>请求看 CubeProxy 指标；资源看 host_sandbox / guest_workload；网络看沙箱流量 / Session / SNAT。</div>
+                    <div class="memory-card"><b>部署</b>没有 KVM 选 PVM；有 KVM 选裸金属；要改源码选本地构建；生产优先全 K8s 或「K8s 控制面 + 物理机数据面」混合部署。</div>
+                    <div class="memory-card"><b>生命周期</b>创建 → 运行 → 空闲自动暂停 → 有请求自动恢复 → 超时销毁。空闲检测已下沉到各节点 Cubelet。</div>
+                    <div class="memory-card"><b>快照</b>full 含内存可回滚；fs-only 只含文件、禁止回滚；快照可设 TTL；Clone 全成全败，Fork 各自成败。</div>
+                    <div class="memory-card"><b>网络</b>L3/L4 用网络策略；L7 域名与凭据用 CubeEgress；入站可选 traffic token；节点 IP 变化按 NodeID 自动恢复。</div>
+                    <div class="memory-card"><b>存储</b>Cubestor 本地盘承接稳态 IO、共享层按需拉取；Volume 支持运行中热挂载、NFS 与 S3 预签名直读。</div>
+                    <div class="memory-card"><b>观测</b>请求看 CubeProxy 指标（18082）；资源看 host_sandbox / guest_workload；链路看 OTel span（可到沙箱内 cube-agent）。</div>
                 </div>
 
                 <div class="quiz">
                     <h4>自测：合上文档，试着回答</h4>
                     <details>
-                        <summary>1. 为什么说 CubeSandbox 的快照比传统 VM 快？</summary>
-                        <p>关键在 CubeCoW 写时复制与增量脏页追踪：快照不需要完整复制磁盘/内存，只记录检查点与差异页，因此能做到百毫秒级；恢复时按需加载。传统 VM 快照往往要复制或冻结完整状态，秒到分钟级。</p>
+                        <summary>1. 为什么说 CubeSandbox 的快照比传统 VM 快？v0.9.0 又做了什么优化？</summary>
+                        <p>关键在 CubeCoW 写时复制与增量脏页追踪：快照不需要完整复制磁盘/内存，只记录检查点与差异页，因此能做到百毫秒级；恢复时按需加载。v0.9.0 的全量内存快照会自动跳过未映射页与全零页，进一步减小体积、加快保存与恢复。</p>
                     </details>
                     <details>
                         <summary>2. 一个沙箱从“创建”到“销毁”，中间可能经历哪些状态？</summary>
@@ -456,7 +471,7 @@
                     </details>
                     <details>
                         <summary>3. 模板和快照都能“恢复出一个沙箱”，区别是什么？</summary>
-                        <p>模板是长期可复用的启动基线，通常由 OCI 镜像构建并分发到节点，适合发布环境；快照是某个沙箱在某一时刻的检查点，有有效期，适合保存现场、克隆分支或跨机迁移。</p>
+                        <p>模板是长期可复用的启动基线，由 OCI 镜像构建并分发到节点，适合发布环境；快照是某个沙箱在某一时刻的检查点，可分 full / fs-only，并支持 TTL 自动过期，适合保存现场、克隆分支或跨机迁移。v0.9.0 还允许同一模板在创建沙箱时向上扩 CPU / 内存 / 根盘，无需为每种规格重建模板。</p>
                     </details>
                     <details>
                         <summary>4. 出网策略和 CubeEgress 各自管什么？</summary>
@@ -464,7 +479,7 @@
                     </details>
                     <details>
                         <summary>5. 排查“沙箱启动慢”时，应该先看哪三类信号？</summary>
-                        <p>先看请求指标（CubeProxy 的延迟/并发）、资源指标（host_sandbox / guest_workload 的 CPU/内存/统计周期）、日志（Cubelet、CubeShim/VMM、cube-proxy）。第 14、15 章给了对应的 PromQL 与日志路径。</p>
+                        <p>先看请求指标（CubeProxy 的 18082 指标：速率、并发、上游响应延迟）、资源指标（host_sandbox / guest_workload 的 CPU/内存/统计周期）、日志与链路（Cubelet、CubeShim/VMM、cube-proxy；开启 OTel 后可按 sandbox_id 查整条 trace）。第 13、14、15 章给了对应开关、PromQL 与日志路径。</p>
                     </details>
                 </div>
 

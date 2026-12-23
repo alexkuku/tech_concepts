@@ -23,9 +23,10 @@
                 </svg>
                 <span>教程与多语言 SDK</span>
             </h1>
-            <p class="subtitle">从示例项目到 Python / Go / Node.js 三语言 SDK，一次打通应用接入 CubeSandbox 的完整路径</p>
+            <p class="subtitle">对齐 CubeSandbox v0.9.0：从示例项目到 Python / Go / Node.js 三语言 SDK，一次打通应用接入 CubeSandbox 的完整路径</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
+                <span class="badge badge-outline">v0.9.0</span>
                 <span class="badge badge-outline">第 08 章</span>
             </div>
         </div>
@@ -95,11 +96,11 @@
             <div class="page-hero">
                 <span class="badge badge-primary">第 08 章</span>
                 <h1>教程与多语言 SDK</h1>
-                <p>这一页把官方示例项目和三套语言 SDK 串成一条可落地的接入路径：先用示例理解能力边界，再用 Python / Go / Node.js SDK 写出第一段可运行代码，最后弄清 SDK → CubeAPI → CubeProxy → 沙箱的调用链与鉴权方式。读完你应能判断「用哪个 SDK、怎么配、遇到网络/证书问题查哪里」。</p>
+                <p>这一页把官方示例项目和三套语言 SDK 串成一条可落地的接入路径：先用示例理解能力边界，再用 Python / Go / Node.js SDK 写出第一段可运行代码，最后弄清 SDK → CubeAPI → CubeProxy → 沙箱的调用链与鉴权方式。本页以 v0.9.0 为基准：运行中 Volume 热挂载、S3 预签名直读、动态规格等能力都要求 SDK ≥ 0.9.0，旧版本会直接缺少方法或报错。读完你应能判断「用哪个 SDK、怎么配、遇到网络/证书/鉴权问题查哪里」。</p>
                 <div class="page-meta">
-                    <span>📖 预计 30 分钟</span>
+                    <span>📖 预计 35 分钟</span>
                     <span>🎯 难度：进阶</span>
-                    <span>🧩 覆盖 4 个官方页面</span>
+                    <span>🧩 覆盖 5 个官方页面</span>
                 </div>
             </div>
 
@@ -113,7 +114,8 @@
                     <li><a href="#nodejs">5. Node.js SDK</a></li>
                     <li><a href="#call-chain">6. SDK 调用链与鉴权</a></li>
                     <li><a href="#choose">7. 如何选择 SDK</a></li>
-                    <li><a href="#pitfalls">8. 易错点、记忆卡片与自测</a></li>
+                    <li><a href="#e2b-compat">8. E2B 兼容性与迁移边界</a></li>
+                    <li><a href="#pitfalls">9. 易错点、记忆卡片与自测</a></li>
                 </ul>
             </div>
 
@@ -121,7 +123,10 @@
                 <h2><span class="section-num">1</span>示例项目全景</h2>
                 <p>官方示例都放在仓库的 <code>examples/</code> 目录下，覆盖从「跑通第一个沙箱」到「Agent 框架集成」「Volume 插件」「性能压测」的完整光谱。运行前请先看各项目 README 里的前置条件和配置步骤，不要直接复制命令就执行。</p>
                 <div class="note">
-                    <strong>共用环境变量：</strong>多数 SDK 示例使用相同的环境变量 <code>E2B_API_URL</code>、<code>E2B_API_KEY</code> 和 <code>CUBE_TEMPLATE_ID</code>。运行前先参考「快速开始」完成 CubeAPI 与模板准备。
+                    <strong>共用环境变量：</strong>多数 SDK 示例使用 <code>CUBE_API_URL</code>、<code>CUBE_API_KEY</code>（仅在服务端启用鉴权时需要）和 <code>CUBE_TEMPLATE_ID</code>；已有 <code>E2B_API_URL</code> / <code>E2B_API_KEY</code> 的变量值可以继续复用（Go 会回退读取两者，Node 会回退读取 <code>E2B_API_KEY</code>；也可把原值赋给对应的 <code>CUBE_*</code>），但 SDK 包必须使用 <code>cubesandbox</code>，详见第 8 节。运行前先参考「快速开始」完成 CubeAPI 与模板准备。
+                </div>
+                <div class="warning">
+                    <strong>版本门槛（v0.9.0）：</strong>运行中 Volume 热挂载（<code>attach_volume</code> / <code>AttachVolume</code> / <code>attachVolume</code>）、S3 预签名直读（<code>read_file</code> / <code>list</code> / <code>get_info</code> / <code>exists</code>，不启动沙箱）以及动态 CPU / 内存 / Rootfs 规格，均要求 <strong>SDK ≥ 0.9.0</strong>。示例仓库通常跟随最新版本，跑旧代码前先核对依赖版本。
                 </div>
 
                 <h3>快速入门与镜像</h3>
@@ -227,7 +232,7 @@
                     <div class="card">
                         <span class="icon">🧩</span>
                         <h3>E2B 开发 Sidecar</h3>
-                        <p>在没有泛域名 DNS 的开发环境中，通过 E2B SDK 访问远程 Cube 集群。</p>
+                        <p>在没有泛域名 DNS 的开发环境中，通过本地 sidecar 改写数据面 URL（会 patch 官方 E2B SDK 内部方法）临时访问远程 Cube 集群；生产接入仍应换用 <code>cubesandbox</code> SDK。</p>
                         <a class="card-link" href="https://github.com/TencentCloud/CubeSandbox/tree/master/examples/e2b-dev-sidecar" target="_blank" rel="noopener">查看示例 →</a>
                     </div>
                 </div>
@@ -291,7 +296,7 @@
 
             <section class="concept-section" id="compare">
                 <h2><span class="section-num">2</span>三语言 SDK 横向对比</h2>
-                <p>三套 SDK 的能力范围基本对齐，差异主要在语言习惯（Promise / context / 上下文管理器）、包管理器和少数高级特性（如 Go 的流式上传语义）。先看这张总表，再进各语言小节看完整代码。</p>
+                <p>三套 SDK 的能力范围基本对齐，差异主要在语言习惯（Promise / context / 上下文管理器）、包管理器和少数高级特性（如 Go 的流式上传语义）。v0.9.0 起三套 SDK 进一步对齐 E2B：沙箱列表与详情字段统一，Go SDK 支持流式上传文件，并修复命令运行中实时输出。下表带 <strong>≥ 0.9.0</strong> 标记的能力，旧 SDK 不可用。</p>
                 <div class="table-wrap">
                     <table class="comparison-table">
                         <thead>
@@ -311,9 +316,15 @@
                             </tr>
                             <tr>
                                 <td>安装命令</td>
-                                <td><code>pip install cubesandbox</code></td>
-                                <td><code>go get github.com/tencentcloud/CubeSandbox/sdk/go</code></td>
-                                <td><code>npm install @cubesandbox/sdk</code></td>
+                                <td><code>pip install "cubesandbox&gt;=0.9.0"</code></td>
+                                <td><code>go get github.com/tencentcloud/CubeSandbox/sdk/go@v0.9.0</code></td>
+                                <td><code>npm install @cubesandbox/sdk@^0.9.0</code></td>
+                            </tr>
+                            <tr>
+                                <td>版本门槛</td>
+                                <td>≥ 0.9.0（热挂载 / 预签名直读 / 动态规格）</td>
+                                <td>≥ 0.9.0（热挂载 / 预签名直读 / 动态规格）</td>
+                                <td>≥ 0.9.0（热挂载 / 预签名直读 / 动态规格）</td>
                             </tr>
                             <tr>
                                 <td>运行时要求</td>
@@ -342,7 +353,7 @@
                             <tr>
                                 <td>命令执行</td>
                                 <td><code>commands.run()</code>、交互式 PTY</td>
-                                <td>Shell 命令、PTY 创建/重连/调整</td>
+                                <td>Shell 命令、PTY 创建/重连/调整；<code>OnStdout</code> / <code>OnStderr</code> 实时输出（v0.9.0 修复）</td>
                                 <td><code>commands.run()</code>、交互式 PTY</td>
                             </tr>
                             <tr>
@@ -354,14 +365,38 @@
                             <tr>
                                 <td>流式上传</td>
                                 <td>文档未单独列出</td>
-                                <td><code>Files.WriteFrom(ctx, path, src io.Reader)</code>，无需整文件入内存</td>
+                                <td><code>Files.WriteFrom(ctx, path, src io.Reader)</code>，无需整文件入内存（v0.9.0）</td>
                                 <td>文档未单独列出</td>
                             </tr>
                             <tr>
+                                <td>沙箱列表 / 详情（0.9.0 对齐）</td>
+                                <td><code>Sandbox.list()</code> / <code>get_info()</code>，字段对齐 E2B</td>
+                                <td><code>client.List</code> / <code>ListV2</code>，字段对齐 E2B</td>
+                                <td><code>Sandbox.list()</code> / <code>getInfo()</code>，字段对齐 E2B</td>
+                            </tr>
+                            <tr>
                                 <td>Volume / 挂载</td>
-                                <td>持久卷、宿主机目录</td>
-                                <td>持久卷、宿主机目录挂载</td>
-                                <td>持久卷、宿主机目录挂载</td>
+                                <td>创建时挂载持久卷、宿主机目录</td>
+                                <td>创建时挂载持久卷、宿主机目录</td>
+                                <td>创建时挂载持久卷、宿主机目录</td>
+                            </tr>
+                            <tr>
+                                <td>运行中热挂载（≥ 0.9.0）</td>
+                                <td><code>sandbox.attach_volume(vol, path, read_only=...)</code></td>
+                                <td><code>Sandbox.AttachVolume(ctx, volumeID, path, readOnly)</code></td>
+                                <td><code>sandbox.attachVolume(vol, path, readOnly?)</code></td>
+                            </tr>
+                            <tr>
+                                <td>S3 预签名直读（≥ 0.9.0）</td>
+                                <td><code>vol.read_file()</code> / <code>list()</code> / <code>get_info()</code> / <code>exists()</code></td>
+                                <td><code>vol.ReadFile</code> / <code>ReadFileBytes</code> / <code>ReadFileStream</code></td>
+                                <td><code>vol.readFile()</code> / <code>list()</code> / <code>getInfo()</code> / <code>exists()</code></td>
+                            </tr>
+                            <tr>
+                                <td>动态 CPU / 内存 / Rootfs（≥ 0.9.0）</td>
+                                <td><code>Sandbox.create(cpu_count=, memory_mb=, rootfs_size=)</code></td>
+                                <td><code>CreateOptions{CPU, Memory, RootfsSize}</code></td>
+                                <td><code>Sandbox.create({ cpuCount, memoryMb, rootfsSize })</code></td>
                             </tr>
                             <tr>
                                 <td>生命周期</td>
@@ -379,7 +414,7 @@
                     </table>
                 </div>
                 <div class="tip">
-                    <strong>结论先行：</strong>三套 SDK 都能完成「创建沙箱 → 执行代码/命令 → 读写文件 → 管理生命周期 → 挂载 Volume」。选型更多取决于你的运行语言栈；只有在需要「未知长度的大文件流式上传」时，Go SDK 的 <code>WriteFrom</code> 才有明显优势。
+                    <strong>结论先行：</strong>三套 SDK 都能完成「创建沙箱 → 执行代码/命令 → 读写文件 → 管理生命周期 → 挂载 Volume」。v0.9.0 起热挂载、S3 预签名直读、动态规格在三套 SDK 中都已对齐，前提是依赖版本 ≥ 0.9.0。选型更多取决于你的运行语言栈；只有在需要「未知长度的大文件流式上传」时，Go SDK 的 <code>WriteFrom</code> 才有明显优势。
                 </div>
             </section>
 
@@ -388,16 +423,22 @@
                 <p><code>cubesandbox</code> 是官方 Python SDK，提供符合 Python 使用习惯的接口，用于创建沙箱、执行代码与命令、管理文件以及控制沙箱完整生命周期。它是上手最快、与 Agent / 数据科学生态结合最自然的一套。</p>
 
                 <h3>安装与环境要求</h3>
-                <p>要求 <strong>Python 3.9 或更高版本</strong>，直接用 pip 安装：</p>
-                <pre><code>pip install cubesandbox</code></pre>
+                <p>要求 <strong>Python 3.9 或更高版本</strong>。要使用热挂载、预签名直读和动态规格，请把依赖固定到 <strong>0.9.0 或更高版本</strong>：</p>
+                <pre><code>pip install "cubesandbox&gt;=0.9.0"</code></pre>
+                <div class="warning">
+                    <strong>不要用官方 <code>e2b</code> Python SDK 接 CubeSandbox：</strong>必须安装并使用 <code>cubesandbox</code>。官方 e2b Python SDK 把服务地址硬编码为 <code>e2b.cloud</code>，无法仅靠 <code>E2B_API_URL</code> 指向自建集群；环境变量值可以沿用，<strong>SDK 包本身必须替换</strong>。MCP 网关、Volume 预签名、rollback 等能力也只有 <code>cubesandbox</code> SDK 提供。
+                </div>
 
                 <h3>配置</h3>
-                <p>通过环境变量配置 CubeAPI 地址与模板 ID；如果部署环境无法解析 <code>*.cube.app</code> 泛域名，远程访问时还需要指定 CubeProxy 节点 IP。</p>
+                <p>通过环境变量配置 CubeAPI 地址与模板 ID。只有服务端启用鉴权时才需要 <code>CUBE_API_KEY</code>；如果部署环境无法解析 <code>*.cube.app</code> 泛域名，远程读写文件或访问数据面时还需要指定 CubeProxy 节点 IP。</p>
                 <pre><code><span class="c"># 必填：CubeAPI 地址与模板</span>
 export CUBE_API_URL=http://&lt;your-cubeapi-host&gt;:3000
 export CUBE_TEMPLATE_ID=&lt;your-template-id&gt;
 
-<span class="c"># 无法解析 *.cube.app 时，远程访问需要配置</span>
+<span class="c"># 仅 CubeAPI 启用鉴权时需要（Bearer 或 X-API-Key 由 SDK 发送）</span>
+export CUBE_API_KEY=&lt;your-api-key&gt;
+
+<span class="c"># 无法解析 *.cube.app、需要远程读写文件时配置</span>
 export CUBE_PROXY_NODE_IP=&lt;your-cubeproxy-node-ip&gt;</code></pre>
                 <p>也可以在代码中显式配置，避免依赖环境变量：</p>
                 <pre><code>from cubesandbox import Config, Sandbox
@@ -433,9 +474,33 @@ with Sandbox.create() as sandbox:
                     <li>读写、列出、监听、重命名和删除文件。</li>
                     <li>暂停并重新连接沙箱，同时保留内存状态。</li>
                     <li>创建快照、回滚和克隆沙箱。</li>
-                    <li>创建并挂载持久卷或宿主机目录。</li>
+                    <li>创建时挂载持久卷或宿主机目录；<strong>运行中热挂载</strong>已存在 Volume（<code>sandbox.attach_volume(...)</code>，≥ 0.9.0）。</li>
+                    <li><strong>S3 预签名直读</strong>（≥ 0.9.0）：<code>Volume.read_file</code> / <code>list</code> / <code>get_info</code> / <code>exists</code> 直接访问对象存储，不启动沙箱。</li>
+                    <li><strong>动态规格</strong>（≥ 0.9.0）：创建时通过 <code>cpu_count</code> / <code>memory_mb</code> / <code>rootfs_size</code> 扩 CPU、内存和根盘，模板须声明 <code>maxCpu</code> / <code>maxMemory</code>。</li>
+                    <li>沙箱列表与详情字段对齐 E2B（0.9.0 起），便于 Agent 框架直接消费。</li>
                     <li>配置计算节点调度以及 L3/L4、L7 网络策略。</li>
                 </ul>
+                <h3>运行中热挂载与 S3 预签名直读（≥ 0.9.0）</h3>
+                <p>沙箱运行中可以把已存在的 Volume 挂到新路径，无需重建沙箱：</p>
+                <pre><code>from cubesandbox import Sandbox, Volume
+
+vol = Volume.connect("my-data")
+
+with Sandbox.create() as sandbox:
+    sandbox.attach_volume(vol, "/workspace", read_only=False)
+    <span class="c"># 继续运行代码 / 命令，挂载点立即可用</span></code></pre>
+                <p>同一个 volume + path + read_only 重复调用是幂等的；同一卷换路径或改只读标志会返回 409，沙箱暂停或未运行时也会 409。</p>
+                <p>S3 兼容插件实现 Presign 钩子后，可以直接读对象存储，<strong>不需要启动沙箱</strong>：</p>
+                <pre><code>vol = Volume.connect("my-data")
+
+print(vol.read_file("/note.txt"))          <span class="c"># text / bytes / stream</span>
+for entry in vol.list("/", depth=2):        <span class="c"># depth 1–3</span>
+    print(entry.path)
+print(vol.get_info("/note.txt"))
+print(vol.exists("/note.txt"))</code></pre>
+                <div class="note">
+                    预签名读接口是<strong>只读</strong>的，走 <code>POST /volumes/{id}/content-url</code> 获取对象存储 URL；写入仍需挂载 Volume 后用 <code>sandbox.files</code> 完成。
+                </div>
                 <div class="info">
                     完整 API 参考与高级示例见 <a href="https://github.com/TencentCloud/CubeSandbox/blob/master/sdk/python/README.zh.md" target="_blank" rel="noopener">Python SDK 中文 README</a>。
                 </div>
@@ -446,20 +511,24 @@ with Sandbox.create() as sandbox:
                 <p>CubeSandbox Go SDK 支持沙箱生命周期管理、代码执行、命令、PTY、文件操作、快照、克隆、回滚、持久卷和网络策略。它的配置项最完整，尤其适合需要精细控制 HTTP 传输和流式上传的后端服务。</p>
 
                 <h3>安装</h3>
-                <pre><code>go get github.com/tencentcloud/CubeSandbox/sdk/go</code></pre>
+                <p>要使用热挂载、预签名直读和动态规格，请固定到 v0.9.0 或更高版本：</p>
+                <pre><code>go get github.com/tencentcloud/CubeSandbox/sdk/go@v0.9.0</code></pre>
 
                 <h3>配置</h3>
-                <p>Go SDK 除了标准的 <code>CUBE_API_URL</code>、<code>CUBE_TEMPLATE_ID</code>，还提供完整的远程数据面访问配置：</p>
+                <p>Go SDK 除了标准的 <code>CUBE_API_URL</code>、<code>CUBE_TEMPLATE_ID</code>，还提供完整的远程数据面访问配置。<code>CUBE_API_KEY</code> 只在服务端启用鉴权时需要：</p>
                 <pre><code>export CUBE_API_URL=http://127.0.0.1:3000
 export CUBE_TEMPLATE_ID=&lt;your-template-id&gt;
 
-<span class="c"># 可选的远程数据面访问配置</span>
+<span class="c"># 仅 CubeAPI 启用鉴权时需要（SDK 发送 Authorization: Bearer）</span>
+export CUBE_API_KEY=&lt;your-api-key&gt;
+
+<span class="c"># 远程数据面访问 / 远程读写文件时配置</span>
 export CUBE_PROXY_NODE_IP=&lt;cubeproxy-node-ip&gt;
 export CUBE_PROXY_PORT_HTTP=80
 export CUBE_PROXY_SCHEME=http
 export CUBE_SANDBOX_DOMAIN=cube.app</code></pre>
                 <div class="note">
-                    <code>NewConfigFromEnv</code> 同时支持 <code>E2B_API_URL</code> 和 <code>E2B_API_KEY</code>；<strong>Cube 专用环境变量的优先级更高</strong>。这意味着从 E2B 迁移过来的配置可以平滑复用。
+                    <code>NewConfigFromEnv</code> 同时支持 <code>E2B_API_URL</code> 和 <code>E2B_API_KEY</code>；<strong>Cube 专用环境变量的优先级更高</strong>。这意味着从 E2B 迁移过来的配置值可以平滑复用，但 Go 依赖仍需换成 <code>cubesandbox</code> SDK。
                 </div>
 
                 <h3>快速开始</h3>
@@ -495,16 +564,19 @@ func main() {
 
                 <h3>主要能力清单</h3>
                 <ul>
-                    <li>执行代码和 Shell 命令。</li>
+                    <li>执行代码和 Shell 命令；命令支持 <code>OnStdout</code> / <code>OnStderr</code> 实时输出（v0.9.0 修复）。</li>
                     <li>创建、重连、调整和控制交互式 PTY。</li>
                     <li>完整的文件系统操作、流式文件上传与下载，以及目录监听。</li>
                     <li>创建快照、回滚以及并发克隆。</li>
-                    <li>管理持久卷和宿主机目录挂载。</li>
+                    <li>创建时挂载持久卷和宿主机目录；<strong>运行中热挂载</strong> <code>Sandbox.AttachVolume(ctx, volumeID, path, readOnly)</code>（≥ 0.9.0）。</li>
+                    <li><strong>S3 预签名直读</strong>（≥ 0.9.0）：<code>Volume.ReadFile</code> / <code>ReadFileBytes</code> / <code>ReadFileStream</code>，不启动沙箱。</li>
+                    <li><strong>动态规格</strong>（≥ 0.9.0）：<code>CreateOptions{CPU, Memory, RootfsSize}</code> 创建时扩 CPU、内存和根盘。</li>
                     <li>暂停并重新连接沙箱。</li>
+                    <li>沙箱列表与详情字段对齐 E2B（0.9.0 起，<code>client.List</code> / <code>ListV2</code>）。</li>
                     <li>配置节点调度、远程代理以及 L3/L4、L7 出网策略。</li>
                 </ul>
 
-                <h3>流式文件上传（重点）</h3>
+                <h3>流式文件上传（v0.9.0 重点）</h3>
                 <p><code>Files.WriteFrom(ctx, path, src io.Reader)</code> 从 reader 上传文件，<strong>无需先把整个文件读入内存</strong>。例如用 <code>os.Open</code> 打开本地产物后上传（需要导入 <code>os</code>）：</p>
                 <pre><code>file, err := os.Open("artifact.tar.gz")
 if err != nil {
@@ -516,6 +588,9 @@ if err := sandbox.Files().WriteFrom(ctx, "/tmp/artifact.tar.gz", file); err != n
     panic(err)
 }</code></pre>
                 <p>这个方法同样支持 <code>ForUser</code>。它的行为契约比较特殊，接入前务必理解下面几点：</p>
+                <div class="note">
+                    v0.9.0 同时修复了命令运行中的实时输出：<code>Commands.Run</code> 的 <code>CommandOptions.OnStdout</code> / <code>OnStderr</code> 会随 chunk 同步回调，<code>CommandResult</code> 仍保留完整的 stdout / stderr。
+                </div>
                 <div class="table-wrap">
                     <table class="table-compact">
                         <thead>
@@ -538,6 +613,29 @@ if err := sandbox.Files().WriteFrom(ctx, "/tmp/artifact.tar.gz", file); err != n
                 <div class="tip">
                     完整传输契约与限制请参阅 <a href="https://github.com/TencentCloud/CubeSandbox/blob/master/sdk/go/README.md" target="_blank" rel="noopener">Go SDK README</a>；集成测试步骤也写在那里。
                 </div>
+
+                <h3>运行中热挂载与预签名直读（≥ 0.9.0）</h3>
+                <pre><code><span class="c">// 把已存在的 Volume 挂到运行中的沙箱；暂停 / 非运行 / 无法热插拔返回 409</span>
+if err := sandbox.AttachVolume(ctx, "vol-id", "/workspace", false); err != nil {
+    panic(err)
+}
+
+<span class="c">// 预签名直读：直接访问对象存储，不启动沙箱</span>
+vol, err := client.ConnectVolume(ctx, "my-data")
+if err != nil {
+    panic(err)
+}
+text, err := vol.ReadFile(ctx, "/note.txt")
+if err == nil {
+    fmt.Println(text)
+}
+raw, _ := vol.ReadFileBytes(ctx, "/plain.bin")
+fmt.Printf("%d bytes\n", len(raw))
+stream, _ := vol.ReadFileStream(ctx, "/large.bin") <span class="c">// 调用方负责 Close</span>
+defer stream.Close()</code></pre>
+                <div class="note">
+                    <code>AttachVolume</code> 内部使用 160 秒预算，避免被 30 秒控制面默认超时截断（CubeAPI 侧最多等待 120 秒）。预签名读需要 Volume 插件实现 <code>Presign</code> 钩子，内置 <code>s3</code> 插件已支持；读取是只读的，写入仍需挂载后用文件 API。
+                </div>
             </section>
 
             <section class="concept-section" id="nodejs">
@@ -545,15 +643,21 @@ if err := sandbox.Files().WriteFrom(ctx, "/tmp/artifact.tar.gz", file); err != n
                 <p><code>@cubesandbox/sdk</code> 是官方 Node.js 和 TypeScript SDK。它使用 Promise、camelCase 和 <code>async</code>/<code>await</code>，功能范围与 Python SDK 保持一致，适合 Node 服务端与全栈 TypeScript 项目。</p>
 
                 <h3>安装与环境要求</h3>
-                <p>要求 <strong>Node.js 18 或更高版本</strong>。该包同时提供 ESM、CommonJS 构建和 TypeScript 类型声明。</p>
-                <pre><code>npm install @cubesandbox/sdk</code></pre>
+                <p>要求 <strong>Node.js 18 或更高版本</strong>。该包同时提供 ESM、CommonJS 构建和 TypeScript 类型声明。要使用热挂载、预签名直读和动态规格，请固定到 <strong>0.9.0 或更高版本</strong>：</p>
+                <pre><code>npm install @cubesandbox/sdk@^0.9.0</code></pre>
 
                 <h3>配置</h3>
                 <pre><code>export CUBE_API_URL=http://&lt;your-cubeapi-host&gt;:3000
 export CUBE_TEMPLATE_ID=&lt;your-template-id&gt;
 
-<span class="c"># 无法解析 *.cube.app 时，远程访问需要配置</span>
+<span class="c"># 仅 CubeAPI 启用鉴权时需要（SDK 发送 Authorization: Bearer）</span>
+export CUBE_API_KEY=&lt;your-api-key&gt;
+
+<span class="c"># 无法解析 *.cube.app、需要远程读写文件时配置</span>
 export CUBE_PROXY_NODE_IP=&lt;your-cubeproxy-node-ip&gt;</code></pre>
+                <div class="note">
+                    <code>Config</code> 在 <code>CUBE_API_KEY</code> 缺失时会回退读取 <code>E2B_API_KEY</code>；<code>CUBE_API_URL</code> 需显式设置（值可以沿用原 E2B 地址）。
+                </div>
 
                 <h3>快速开始</h3>
                 <p>用 <code>try / finally</code> 确保沙箱被清理，是 Node 里最直观的写法：</p>
@@ -586,10 +690,27 @@ console.log(result.text);</code></pre>
                     <li>执行 Shell 命令和交互式 PTY 会话。</li>
                     <li>完整的文件系统操作和目录监听。</li>
                     <li>暂停、重连、创建快照、回滚和克隆沙箱。</li>
-                    <li>管理持久卷和宿主机目录挂载。</li>
+                    <li>创建时挂载持久卷和宿主机目录；<strong>运行中热挂载</strong> <code>sandbox.attachVolume(vol, path, readOnly?)</code>（≥ 0.9.0）。</li>
+                    <li><strong>S3 预签名直读</strong>（≥ 0.9.0）：<code>volume.readFile</code> / <code>list</code> / <code>getInfo</code> / <code>exists</code>，不启动沙箱。</li>
+                    <li><strong>动态规格</strong>（≥ 0.9.0）：<code>Sandbox.create({ cpuCount, memoryMb, rootfsSize })</code>。</li>
+                    <li>沙箱列表与详情字段对齐 E2B（0.9.0 起，<code>Sandbox.list()</code> / <code>getInfo()</code>）。</li>
                     <li>配置节点调度以及 L3/L4、L7 网络策略。</li>
                     <li>在 ESM 或 CommonJS 应用中使用完整类型 API。</li>
                 </ul>
+                <h3>运行中热挂载与 S3 预签名直读（≥ 0.9.0）</h3>
+                <pre><code>import { Sandbox, Volume } from "@cubesandbox/sdk";
+
+const vol = await Volume.connect("my-data");
+await sandbox.attachVolume(vol, "/workspace", false);
+
+const text = await vol.readFile("/note.txt");
+const entries = await vol.list("/", { depth: 2 });   <span class="c">// depth 1–3</span>
+const info = await vol.getInfo("/note.txt");
+const found = await vol.exists("/note.txt");
+console.log(text, entries.length, info.path, found);</code></pre>
+                <div class="note">
+                    预签名读直接访问对象存储，只读，不启动沙箱；写入仍需挂载 Volume 后用 <code>sandbox.files</code>。内置 <code>s3</code> 插件已实现 Presign 钩子。
+                </div>
                 <div class="info">
                     完整 API 参考、超时语义和开发说明见 <a href="https://github.com/TencentCloud/CubeSandbox/blob/master/sdk/node/README.md" target="_blank" rel="noopener">Node.js SDK README</a>。
                 </div>
@@ -610,7 +731,7 @@ console.log(result.text);</code></pre>
                         <div class="arch-box control">Go SDK</div>
                         <div class="arch-box control">Node.js SDK</div>
                     </div>
-                    <div class="arch-connector strong">↓ HTTPS · 携带 API Key 鉴权</div>
+                    <div class="arch-connector strong">↓ HTTPS · 可选鉴权（Bearer 优先）</div>
                     <div class="arch-layer">
                         <div class="arch-box control wide">CubeAPI<small>E2B 兼容层 · 控制面入口</small></div>
                     </div>
@@ -643,10 +764,41 @@ console.log(result.text);</code></pre>
                     <div class="arch-box compute">沙箱</div>
                 </div>
                 <ul>
-                    <li><strong>鉴权发生在 CubeAPI：</strong>SDK 在请求头里带上 API Key（<code>CUBE_API_KEY</code>；Go 的 <code>NewConfigFromEnv</code> 同时兼容 <code>E2B_API_KEY</code>）。地址由 <code>CUBE_API_URL</code> 指定。</li>
-                    <li><strong>控制面与数据面分离：</strong>CubeAPI 负责创建/路由沙箱，真正读写代码、命令、文件的数据面流量走 CubeProxy 直连沙箱。</li>
-                    <li><strong>数据面直连：</strong>远程环境无法解析 <code>*.cube.app</code> 泛域名时，设置 <code>CUBE_PROXY_NODE_IP</code> 让 SDK 直接连数据面节点。</li>
+                    <li><strong>CubeAPI 默认不鉴权：</strong>未设置 <code>CUBE_API_KEY</code> 或 <code>AUTH_CALLBACK_URL</code> 时，所有请求直接放通；SDK 无需携带凭证。</li>
+                    <li><strong>启用后带凭证：</strong>SDK 发送 <code>Authorization: Bearer &lt;key&gt;</code>（服务端优先）或 <code>X-API-Key: &lt;key&gt;</code>。当前 Go / Node.js 发 Bearer，Python 发 <code>X-API-Key</code>；两者都带时 Bearer 优先。</li>
+                    <li><strong>两种服务端模式：</strong>设置 <code>CUBE_API_KEY</code> 走单密钥本地比对，简单但无法区分调用方；设置 <code>AUTH_CALLBACK_URL</code> 走回调鉴权，回调必须<strong>同时校验</strong> <code>X-Request-Path</code> 与 <code>X-Request-Method</code>。两者都设置时回调模式优先。</li>
+                    <li><strong>控制面与数据面分离：</strong>CubeAPI 负责创建/路由沙箱并做鉴权，真正读写代码、命令、文件的数据面流量走 CubeProxy 直连沙箱。</li>
+                    <li><strong>数据面直连：</strong>远程环境无法解析 <code>*.cube.app</code> 泛域名时，设置 <code>CUBE_PROXY_NODE_IP</code> 让 SDK 直接连数据面节点；远程读写文件也依赖它。</li>
                 </ul>
+
+                <h3>鉴权模式与错误响应</h3>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead>
+                            <tr><th>服务端配置</th><th>行为</th><th>适用场景</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>都不设置</td><td>默认不鉴权，全部放通</td><td>本地开发、内网可信环境</td></tr>
+                            <tr><td><code>CUBE_API_KEY</code></td><td>提取 <code>Authorization: Bearer</code> 或 <code>X-API-Key</code> 后本地比对；无法区分调用方或按资源授权</td><td>轻量单密钥部署</td></tr>
+                            <tr><td><code>AUTH_CALLBACK_URL</code></td><td>向回调透传凭证 header、<code>X-Request-Path</code>、<code>X-Request-Method</code>，回调返回 200 放行</td><td>需要按调用方 / 路径 / 方法精细授权</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>排障现象</th><th>CubeAPI 返回</th><th>处理方式</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>启用鉴权后未携带凭证</td><td><code>401 Unauthorized</code></td><td>设置 <code>CUBE_API_KEY</code>，确认 SDK 发的是 Bearer 或 X-API-Key</td></tr>
+                            <tr><td>回调拒绝（非 200，含 403）</td><td><code>401 Unauthorized</code></td><td>检查回调对当前 <code>X-Request-Path</code> + <code>X-Request-Method</code> 的授权</td></tr>
+                            <tr><td>回调不可达</td><td><code>500 Internal Server Error</code></td><td>恢复回调服务；CubeAPI 采取失败即拒绝，回调可用性即鉴权可用性</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="warning">
+                    <strong>回调必须同时校验路径与方法：</strong>同一路径（如 <code>/templates/:id</code>）可能同时支持 <code>GET</code>、<code>POST</code>、<code>PATCH</code>、<code>DELETE</code>。只按路径放行会让只读凭证发出 <code>DELETE</code> 时也被放行，必须把 <code>X-Request-Method</code> 一起纳入判断。
+                </div>
 
                 <h3>远程访问：绕过 *.cube.app DNS</h3>
                 <p>沙箱默认通过 <code>*.cube.app</code> 泛域名访问数据面。当开发机或 CI 环境的 DNS 无法解析该泛域名时，需要显式指定 CubeProxy 节点 IP：</p>
@@ -664,19 +816,23 @@ console.log(result.text);</code></pre>
                 <div class="table-wrap">
                     <table class="glossary-table">
                         <thead>
-                            <tr><th>变量</th><th>作用</th><th>出现在哪些 SDK 文档</th></tr>
+                            <tr><th>变量</th><th>作用</th><th>生效范围 / 备注</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><code>CUBE_API_URL</code></td><td>CubeAPI 地址（控制面入口）</td><td>Python / Go / Node.js</td></tr>
-                            <tr><td><code>CUBE_API_KEY</code></td><td>API Key 鉴权；Go 文档明确同时兼容 <code>E2B_API_KEY</code>，Cube 专用变量优先</td><td>以官方文档为准</td></tr>
-                            <tr><td><code>CUBE_TEMPLATE_ID</code></td><td>默认模板 ID</td><td>Python / Go / Node.js</td></tr>
-                            <tr><td><code>CUBE_PROXY_NODE_IP</code></td><td>远程数据面节点 IP，绕过 <code>*.cube.app</code> DNS</td><td>Python / Go / Node.js</td></tr>
-                            <tr><td><code>CUBE_PROXY_PORT_HTTP</code></td><td>代理 HTTP 端口（示例默认 80）</td><td>Go</td></tr>
-                            <tr><td><code>CUBE_PROXY_SCHEME</code></td><td>代理 scheme（示例默认 http）</td><td>Go</td></tr>
-                            <tr><td><code>CUBE_SANDBOX_DOMAIN</code></td><td>沙箱泛域名（示例默认 <code>cube.app</code>）</td><td>Go</td></tr>
-                            <tr><td><code>E2B_API_URL</code> / <code>E2B_API_KEY</code></td><td>E2B 兼容变量，<code>NewConfigFromEnv</code> 同时支持</td><td>Go</td></tr>
+                            <tr><td><code>CUBE_API_URL</code></td><td>CubeAPI 地址（控制面入口，必填）</td><td>Python / Go / Node.js</td></tr>
+                            <tr><td><code>CUBE_API_KEY</code></td><td>仅服务端启用鉴权时需要；SDK 以 Bearer（Go / Node）或 X-API-Key（Python）发送</td><td>三套 SDK；Go / Node 还回退读取 <code>E2B_API_KEY</code></td></tr>
+                            <tr><td><code>AUTH_CALLBACK_URL</code></td><td>CubeAPI 回调鉴权地址（启动参数 <code>--auth-callback-url</code>）</td><td>服务端变量，非 SDK；与 <code>CUBE_API_KEY</code> 同时设置时回调优先</td></tr>
+                            <tr><td><code>CUBE_TEMPLATE_ID</code></td><td>默认模板 ID（必填）</td><td>Python / Go / Node.js</td></tr>
+                            <tr><td><code>CUBE_PROXY_NODE_IP</code></td><td>远程数据面访问与远程读写文件时必需，绕过 <code>*.cube.app</code> DNS</td><td>Python / Go / Node.js</td></tr>
+                            <tr><td><code>CUBE_PROXY_PORT_HTTP</code></td><td>代理 HTTP 端口（示例默认 80）</td><td>Go / Node.js</td></tr>
+                            <tr><td><code>CUBE_PROXY_SCHEME</code></td><td>代理 scheme（示例默认 http）</td><td>Go / Node.js</td></tr>
+                            <tr><td><code>CUBE_SANDBOX_DOMAIN</code></td><td>沙箱泛域名（示例默认 <code>cube.app</code>）</td><td>Go / Node.js</td></tr>
+                            <tr><td><code>E2B_API_URL</code> / <code>E2B_API_KEY</code></td><td>E2B 兼容变量，值可复用；<strong>SDK 包必须换成 <code>cubesandbox</code></strong></td><td>Go 回退读取两者；Node 只回退读取 <code>E2B_API_KEY</code></td></tr>
                         </tbody>
                     </table>
+                </div>
+                <div class="note">
+                    <strong>E2B 变量可复用，SDK 包不能复用：</strong>已有 <code>E2B_API_URL</code> / <code>E2B_API_KEY</code> 的配置值可以继续沿用（Go 会回退读取两者，Node 回退读取 <code>E2B_API_KEY</code>，也可赋给对应的 <code>CUBE_*</code>），但必须把依赖换成 <code>cubesandbox</code>。官方 e2b Python SDK 硬编码 <code>e2b.cloud</code>，不能只改环境变量指向 CubeSandbox。
                 </div>
                 <div class="note">
                     <strong>端口说明：</strong>示例中 CubeAPI 监听 <code>3000</code>；原生 gRPC 客户端可通过 CubeProxy 的 <code>9090</code> 明文入口接入（见「gRPC Ingress」示例）。具体端口以你的部署为准。
@@ -685,7 +841,7 @@ console.log(result.text);</code></pre>
 
             <section class="concept-section" id="choose">
                 <h2><span class="section-num">7</span>如何选择 SDK</h2>
-                <p>三套 SDK 的能力几乎等价，选型主要看「你的服务用什么语言写」「部署在什么网络环境」「是否需要流式上传或 Volume」。先看语言生态，再看部署约束。</p>
+                <p>三套 SDK 的能力几乎等价，选型主要看「你的服务用什么语言写」「部署在什么网络环境」「是否需要流式上传或 Volume」。前提是 <strong>SDK ≥ 0.9.0</strong>：低于该版本的依赖缺少运行中热挂载、S3 预签名直读和动态规格。先看语言生态，再看部署约束。</p>
                 <div class="decision">
                     <div class="decision-card">
                         <span class="badge badge-primary">按语言生态</span>
@@ -695,7 +851,7 @@ console.log(result.text);</code></pre>
                     <div class="decision-card">
                         <span class="badge badge-primary">按语言生态</span>
                         <h4>Go 后端</h4>
-                        <p>高并发服务、需要精细控制 HTTP transport、或要上传未知长度大文件时选 Go SDK，<code>WriteFrom</code> 无需整文件入内存。</p>
+                        <p>高并发服务、需要精细控制 HTTP transport、或要上传未知长度大文件时选 Go SDK，<code>WriteFrom</code>（≥ 0.9.0）无需整文件入内存。</p>
                     </div>
                     <div class="decision-card">
                         <span class="badge badge-primary">按语言生态</span>
@@ -710,22 +866,85 @@ console.log(result.text);</code></pre>
                     <div class="decision-card">
                         <span class="badge badge-teal">按部署环境</span>
                         <h4>从 E2B 迁移</h4>
-                        <p>已有 <code>E2B_API_URL</code> / <code>E2B_API_KEY</code> 的应用，Go 的 <code>NewConfigFromEnv</code> 可直接复用，Cube 专用变量优先覆盖。</p>
+                        <p>已有 <code>E2B_API_URL</code> / <code>E2B_API_KEY</code> 的配置值可以沿用（Go 回退读取两者，Node 回退读取 <code>E2B_API_KEY</code>，也可赋给 <code>CUBE_*</code>），但依赖包必须换成 <code>cubesandbox</code>；官方 e2b Python SDK 硬编码 <code>e2b.cloud</code>，不能只改环境变量。</p>
+                    </div>
+                    <div class="decision-card">
+                        <span class="badge badge-secondary">按版本门槛</span>
+                        <h4>锁定 SDK ≥ 0.9.0</h4>
+                        <p>热挂载、S3 预签名直读、动态 CPU / 内存 / Rootfs、列表/详情字段对齐都是 0.9.0 能力。CI 里固定依赖版本，并用 <code>pip show</code> / <code>go list -m</code> / <code>npm ls</code> 检查实际版本。</p>
                     </div>
                     <div class="decision-card">
                         <span class="badge badge-secondary">按能力需求</span>
                         <h4>流式上传 / Volume</h4>
-                        <p>需要流式上传的优先 Go；需要 Volume、快照、克隆、暂停重连的，三套 SDK 均支持，按语言习惯选即可。</p>
+                        <p>需要流式上传的优先 Go（0.9.0 起支持 <code>WriteFrom</code>）；运行中热挂载、S3 预签名直读、动态规格三套 SDK 均支持，但都要求 ≥ 0.9.0。</p>
                     </div>
                 </div>
                 <div class="tip">
-                    <strong>一句话选型：</strong>脚本与 Agent 选 Python，高并发后端与流式上传选 Go，全栈 TypeScript 选 Node.js；无论哪套，远程环境都先确认 <code>CUBE_API_URL</code> 与 <code>CUBE_PROXY_NODE_IP</code>。
+                    <strong>一句话选型：</strong>脚本与 Agent 选 Python，高并发后端与流式上传选 Go，全栈 TypeScript 选 Node.js；无论哪套，都先锁定 SDK ≥ 0.9.0，远程环境再确认 <code>CUBE_API_URL</code> 与 <code>CUBE_PROXY_NODE_IP</code>。
+                </div>
+            </section>
+
+            <section class="concept-section" id="e2b-compat">
+                <h2><span class="section-num">8</span>E2B 兼容性与迁移边界</h2>
+                <p>CubeSandbox 在协议层兼容 E2B，官方按 E2B Python SDK 版本维护逐版验证结果。但「协议兼容」不等于「SDK 包可以直接复用」：官方 e2b Python SDK 把服务地址硬编码为 <code>e2b.cloud</code>，接入 CubeSandbox 必须换用 <code>cubesandbox</code> SDK。先分清这两条边界，再决定是继续用 E2B 还是迁移。</p>
+
+                <div class="arch-diagram">
+                    <div class="arch-label">SDK 接入路径</div>
+                    <div class="arch-layer">
+                        <div class="arch-box security">官方 e2b SDK<small>e2b.cloud 写死</small></div>
+                        <div class="arch-box dashed">CubeSandbox 集群<small>无法直连</small></div>
+                    </div>
+                    <div class="arch-connector">换成 cubesandbox SDK</div>
+                    <div class="arch-layer">
+                        <div class="arch-box accent">cubesandbox SDK</div>
+                        <div class="arch-box compute">CubeSandbox 集群<small>CUBE_API_URL 可配</small></div>
+                    </div>
+                </div>
+
+                <h3>E2B Python SDK 版本矩阵</h3>
+                <div class="table-wrap">
+                    <table class="feature-table">
+                        <thead>
+                            <tr><th>E2B Python SDK 版本</th><th>兼容结论</th><th>使用建议</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>2.15.0 – 2.62.0</code></td><td>全部通过</td><td>推荐区间；现有 E2B 应用优先落在这里</td></tr>
+                            <tr><td><code>2.6.0 – 2.14.1</code></td><td>基本通过</td><td>可用，但验收时覆盖你实际调用的 API</td></tr>
+                            <tr><td><code>1.0.0 – 1.5.6</code></td><td>不兼容</td><td>仅基础能力场景请升级到 <code>1.6.0+</code>；不要停留在 1.5.6 及以下</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="note">
+                    <strong>矩阵的读法：</strong>版本矩阵衡量 E2B API 语义的兼容程度，用于评估迁移风险；它不改变「官方 e2b Python SDK 的服务地址写死为 <code>e2b.cloud</code>」这一事实。直接使用官方 SDK 仍需 sidecar patch，生产接入请换 <code>cubesandbox</code>。
+                </div>
+
+                <h3>E2B SDK 不可用的 API 与限制</h3>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>类别</th><th>不可用 / 限制</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>指标</td><td><code>get_metrics</code></td><td>改用 Cube 的指标与可观测性能力</td></tr>
+                            <tr><td>命令管理</td><td><code>commands.list</code> / <code>commands.kill</code> / <code>commands.send_stdin</code></td><td>需要这些能力时切到 <code>cubesandbox</code> SDK</td></tr>
+                            <tr><td>身份与密钥</td><td>IAM、<code>Secret.*</code></td><td>Cube 侧用 <code>CUBE_API_KEY</code> 或回调鉴权，密钥交给外部管理</td></tr>
+                            <tr><td>异步沙箱</td><td><code>AsyncSandbox</code></td><td>使用同步 API，或自行封装异步调用</td></tr>
+                            <tr><td>Volume 写入</td><td>E2B SDK 的 Volume 写入仍不支持</td><td>先挂载 Volume，再用 <code>sandbox.files</code> 读写挂载点</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="warning">
+                    <strong>必须更换 SDK 包，而不是只换环境变量：</strong>官方 e2b Python SDK 硬编码 <code>e2b.cloud</code>，不能用于 CubeSandbox。已有 <code>E2B_API_URL</code> / <code>E2B_API_KEY</code> 的值可以复用（Go 回退读取两者，Node 回退读取 <code>E2B_API_KEY</code>，也可以赋给对应的 <code>CUBE_*</code> 变量），但 <code>pip</code> / <code>npm</code> / <code>go</code> 依赖必须换成 <code>cubesandbox</code>。MCP 网关、Volume 预签名直读、rollback 等能力只能通过 <code>cubesandbox</code> SDK 调用。
+                </div>
+                <div class="note">
+                    <strong>开发期例外：</strong>若暂时离不开官方 e2b SDK，可参考「E2B 开发 Sidecar」示例，用本地 sidecar 改写数据面 URL（依赖 patch 官方 SDK 内部方法）。这只适合本地开发排障，不是生产接入方式；生产仍应使用 <code>cubesandbox</code> SDK。
                 </div>
             </section>
 
             <section class="concept-section" id="pitfalls">
-                <h2><span class="section-num">8</span>易错点、记忆卡片与自测</h2>
-                <p>接入中最常踩的坑集中在四类：<strong>版本、网络、鉴权、HTTPS 证书</strong>。下面先给速查表，再用记忆卡片固化，最后用 3 道自测题检验理解。</p>
+                <h2><span class="section-num">9</span>易错点、记忆卡片与自测</h2>
+                <p>接入中最常踩的坑集中在五类：<strong>SDK 版本 / 包选择、网络、鉴权、HTTPS 证书、Go 传输</strong>。先看速查表，再用记忆卡片固化，最后用自测题检验理解。</p>
 
                 <h3>易错点速查</h3>
                 <div class="table-wrap">
@@ -735,9 +954,13 @@ console.log(result.text);</code></pre>
                         </thead>
                         <tbody>
                             <tr><td>版本</td><td>Python &lt; 3.9 或 Node &lt; 18 安装/运行失败</td><td>升级运行时；<code>await using</code> 需 TS 5.2 + Node 20+</td></tr>
+                            <tr><td>SDK 版本</td><td>调用 <code>attach_volume</code> / 预签名读 / 动态规格时报「方法不存在」或参数不识别</td><td>升级到 SDK ≥ 0.9.0；CI 固定并检查实际依赖版本</td></tr>
+                            <tr><td>SDK 包</td><td>用官方 <code>e2b</code> SDK 配 <code>E2B_API_URL</code> 仍连到 e2b.cloud</td><td>换成 <code>cubesandbox</code> SDK；环境变量值可沿用</td></tr>
                             <tr><td>网络</td><td>无法解析 <code>*.cube.app</code>，数据面连不上</td><td>设置 <code>CUBE_PROXY_NODE_IP</code> 走数据面直连</td></tr>
                             <tr><td>网络</td><td>Go 流式上传返回 HTTP 413</td><td>CubeProxy 有 256 MiB 上限（含 multipart 边界），拆分或改用对象存储</td></tr>
-                            <tr><td>鉴权</td><td>请求被拒 / 无权限</td><td>配置 <code>CUBE_API_KEY</code>（Go 兼容 <code>E2B_API_KEY</code>），确认 CubeAPI 地址正确</td></tr>
+                            <tr><td>鉴权</td><td>启用鉴权后未带凭证返回 <code>401</code></td><td>服务端启用鉴权时配置 <code>CUBE_API_KEY</code>；确认 SDK 发的是 Bearer 或 X-API-Key</td></tr>
+                            <tr><td>鉴权</td><td>回调拒绝返回 <code>401</code></td><td>回调必须同时校验 <code>X-Request-Path</code> 与 <code>X-Request-Method</code></td></tr>
+                            <tr><td>鉴权</td><td>回调不可达返回 <code>500</code></td><td>恢复回调服务；可用性即鉴权可用性</td></tr>
                             <tr><td>HTTPS 证书</td><td>自签证书校验失败 / TLS 握手错误</td><td>使用受信证书，或为客户端配置 CA；具体以官方部署文档为准</td></tr>
                             <tr><td>Go 传输</td><td>自定义 transport 缺少完成回调报错</td><td>实现 <code>WroteRequest</code>，并响应取消</td></tr>
                         </tbody>
@@ -745,15 +968,18 @@ console.log(result.text);</code></pre>
                 </div>
 
                 <div class="danger">
-                    <strong>最隐蔽的坑：</strong>Go 的 <code>Client.Close</code> 不会销毁远程沙箱，只释放本地空闲连接。忘记 <code>Sandbox.Kill</code> 会持续占用沙箱配额；上传失败时目标文件可能已被截断，重试前需自行处理半写状态。
+                    <strong>最隐蔽的坑：</strong>Go 的 <code>Client.Close</code> 不会销毁远程沙箱，只释放本地空闲连接。忘记 <code>Sandbox.Kill</code> 会持续占用沙箱配额；上传失败时目标文件可能已被截断，重试前需自行处理半写状态。另一个隐蔽坑是依赖版本：项目里锁着 0.8.x 时，热挂载和预签名读不会「降级可用」，而是直接缺方法。
                 </div>
 
                 <h3>记忆卡片</h3>
                 <div class="memory-grid">
-                    <div class="memory-card"><b>调用链</b>应用 → SDK → CubeAPI（鉴权）→ CubeProxy → 沙箱。</div>
-                    <div class="memory-card"><b>三件套环境变量</b><code>CUBE_API_URL</code> + <code>CUBE_API_KEY</code> + <code>CUBE_TEMPLATE_ID</code>。</div>
-                    <div class="memory-card"><b>DNS 兜底</b>解析不到 <code>*.cube.app</code> 就设 <code>CUBE_PROXY_NODE_IP</code>。</div>
-                    <div class="memory-card"><b>版本门槛</b>Python 3.9+、Node 18+、<code>await using</code> 需 TS 5.2 / Node 20+。</div>
+                    <div class="memory-card"><b>调用链</b>应用 → SDK → CubeAPI（可选鉴权）→ CubeProxy → 沙箱。</div>
+                    <div class="memory-card"><b>必填两项</b><code>CUBE_API_URL</code> + <code>CUBE_TEMPLATE_ID</code>；<code>CUBE_API_KEY</code> 仅服务端启用鉴权时需要。</div>
+                    <div class="memory-card"><b>远程文件</b>远程读写文件 / 解析不到 <code>*.cube.app</code> 时设 <code>CUBE_PROXY_NODE_IP</code>。</div>
+                    <div class="memory-card"><b>版本门槛</b>热挂载、S3 预签名直读、动态规格都要 SDK ≥ 0.9.0；Python 3.9+、Node 18+。</div>
+                    <div class="memory-card"><b>E2B 边界</b>环境变量值可复用，SDK 包必须换 <code>cubesandbox</code>；官方 e2b Python SDK 硬编码 <code>e2b.cloud</code>。</div>
+                    <div class="memory-card"><b>E2B 版本</b>2.15.0–2.62.0 全部通过；2.6.0–2.14.1 基本通过；1.0.0–1.5.6 不兼容。</div>
+                    <div class="memory-card"><b>鉴权错误</b>未带凭证 401；回调拒绝 401；回调不可达 500。</div>
                     <div class="memory-card"><b>Go 流式上传</b><code>WriteFrom</code> 只读一次、不关闭、不重试、不跟随重定向；代理上限 256 MiB。</div>
                     <div class="memory-card"><b>清理沙箱</b><code>Client.Close</code> 不断沙箱；用 <code>Sandbox.Kill</code> 或 <code>Pause</code>。</div>
                 </div>
@@ -772,6 +998,14 @@ console.log(result.text);</code></pre>
                     <details>
                         <summary>3. 用 <code>Files.WriteFrom</code> 上传大文件时，为什么可能收到 HTTP 413？SDK 会帮你重试吗？</summary>
                         <p>CubeProxy 默认缓冲请求，限制为 256 MiB 且<strong>包含 multipart 边界</strong>，超限即返回 413。SDK 明确不重试被拒绝的上传、不重放 reader，需要调用方自行拆分或改用其他上传方式。</p>
+                    </details>
+                    <details>
+                        <summary>4. 运行中的沙箱要临时挂载一个已存在的 Volume，旧 SDK 为什么不行？正确做法是什么？</summary>
+                        <p>运行中热挂载需要 SDK ≥ 0.9.0：Python 用 <code>sandbox.attach_volume(vol, path, read_only=...)</code>，Go 用 <code>Sandbox.AttachVolume(ctx, volumeID, path, readOnly)</code>，Node.js 用 <code>sandbox.attachVolume(vol, path, readOnly?)</code>。同一 volume + path + read_only 重复调用幂等；换路径、改只读标志或沙箱处于暂停状态会返回 409。</p>
+                    </details>
+                    <details>
+                        <summary>5. 项目已有 <code>E2B_API_URL</code> / <code>E2B_API_KEY</code>，能否继续用 <code>pip install e2b</code> 指向 CubeSandbox？</summary>
+                        <p>不能。环境变量的值可以复用（Go 回退读取两者，Node 回退读取 <code>E2B_API_KEY</code>，也可赋给 <code>CUBE_*</code>），但官方 e2b Python SDK 把服务地址硬编码为 <code>e2b.cloud</code>，必须换成 <code>cubesandbox</code> SDK。MCP 网关、Volume 预签名直读、rollback 等能力也只有 <code>cubesandbox</code> SDK 提供；sidecar 方案仅用于本地开发。</p>
                     </details>
                 </div>
             </section>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>部署基础：PVM / 裸金属 / 源码 / 多机 | CubeSandbox 学习指南</title>
+    <title>部署基础：PVM / 裸金属 / 源码 / 多机 / K8s / 混合 | CubeSandbox 学习指南</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4L58 18L32 32L6 18Z' fill='%238BB8E8'/%3E%3Cpath d='M6 18L32 32V60L6 46Z' fill='%2339619B'/%3E%3Cpath d='M58 18L32 32V60L58 46Z' fill='%235D99D4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
     <script src="navigation.js" defer></script>
@@ -23,7 +23,7 @@
                 </svg>
                 <span>部署基础</span>
             </h1>
-            <p class="subtitle">从云主机到多机集群，一次讲清四种官方部署路径</p>
+            <p class="subtitle">从单机到多机、K8s 与混合部署，一次讲清六条部署路线</p>
             <div class="header-badges">
                 <span class="badge badge-outline">CubeSandbox 学习指南</span>
                 <span class="badge badge-outline">第 02 章</span>
@@ -94,12 +94,12 @@
         <div class="container">
             <div class="page-hero">
                 <span class="badge badge-primary">第 02 章</span>
-                <h1>部署基础：PVM / 裸金属 / 源码 / 多机</h1>
-                <p>这一页把官方四个部署页面（PVM 部署、裸金属部署、本地构建部署、多机集群部署）压缩成一条决策主线：先判断宿主机有没有 <code>/dev/kvm</code>，再决定是否改源码、是否上多机。读完你应能选对方式、抄对命令、看懂产物与端口，并在装完/装坏时知道去哪查。</p>
+                <h1>部署基础：PVM / 裸金属 / 源码 / 多机 / K8s / 混合</h1>
+                <p>这一页把 PVM、裸金属、本地构建、多机集群与混合部署压缩成一条决策主线，并把 K8s 作为独立路线指到第 03 章：先判断宿主机有没有 <code>/dev/kvm</code>，再决定是否改源码、是否上多机、控制面是否放进 K8s。读完你应能选对方式、抄对命令、看懂产物与端口，并在装完/装坏时知道去哪查。</p>
                 <div class="page-meta">
-                    <span>📖 预计 45 分钟</span>
+                    <span>📖 预计 50 分钟</span>
                     <span>🎯 难度：进阶</span>
-                    <span>🧩 覆盖 4 个官方页面</span>
+                    <span>🧩 覆盖 5 个官方页面</span>
                 </div>
             </div>
 
@@ -107,31 +107,32 @@
                 <h3>本节导航</h3>
                 <ul>
                     <li><a href="#choose">1. 部署方式选择决策树</a></li>
-                    <li><a href="#compare">2. 四种方式横向对比</a></li>
+                    <li><a href="#compare">2. 六种方式横向对比</a></li>
                     <li><a href="#pvm">3. PVM 部署（无 /dev/kvm）</a></li>
                     <li><a href="#bare-metal">4. 裸金属 / 物理机部署</a></li>
                     <li><a href="#self-build">5. 本地构建部署</a></li>
-                    <li><a href="#multi-node">6. 多机集群部署</a></li>
-                    <li><a href="#ports">7. 端口与配置速查</a></li>
-                    <li><a href="#pitfalls">8. 易错点、记忆卡片与自测</a></li>
+                    <li><a href="#multi-node">6. 多机集群部署与故障恢复</a></li>
+                    <li><a href="#hybrid">7. 混合部署（生产推荐）</a></li>
+                    <li><a href="#ports">8. 端口与配置速查</a></li>
+                    <li><a href="#pitfalls">9. 易错点、记忆卡片与自测</a></li>
                 </ul>
             </div>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="choose">
                 <h2><span class="section-num">1</span>部署方式选择决策树</h2>
-                <p class="lead">CubeSandbox 的所有沙箱都运行在 Micro-VM 里，因此部署的第一性问题只有一个：<strong>宿主机能不能提供 KVM</strong>。围绕这个判断，再加上「是否改源码」「是否多机」两个变量，就能唯一确定该走哪条路径。</p>
+                <p class="lead">CubeSandbox 的所有沙箱都运行在 Micro-VM 里，因此部署的第一性问题只有一个：<strong>宿主机能不能提供 KVM</strong>。围绕这个判断，再加上「是否改源码」「是否多机」「控制面放哪」三个变量，就能唯一确定该走哪条路径。</p>
 
                 <div class="decision">
                     <div class="decision-card">
                         <span class="badge badge-primary">场景 A</span>
                         <h4>没有 /dev/kvm → 选 PVM</h4>
-                        <p>普通云服务器屏蔽了嵌套虚拟化。安装 PVM 宿主机内核并传入 <code>CUBE_PVM_ENABLE=1</code>，由 PVM 提供 KVM 能力。</p>
+                        <p>普通云服务器屏蔽了嵌套虚拟化。安装 PVM 宿主机内核并传入 <code>CUBE_PVM_ENABLE=1</code>，由 PVM 提供 KVM 能力；仅支持 x86_64。</p>
                     </div>
                     <div class="decision-card">
                         <span class="badge badge-teal">场景 B</span>
                         <h4>有 KVM 的物理机 → 裸金属</h4>
-                        <p>物理机、裸金属或已开启嵌套虚拟化的云服务器，<code>/dev/kvm</code> 可读写，一条在线安装命令即可。</p>
+                        <p>物理机 / 裸金属服务器的 <code>/dev/kvm</code> 可读写，一条在线安装命令即可。云服务器需厂商暴露 <code>/dev/kvm</code>，嵌套虚拟化可用性不作为生产保证。</p>
                     </div>
                     <div class="decision-card">
                         <span class="badge badge-violet">场景 C</span>
@@ -141,34 +142,49 @@
                     <div class="decision-card">
                         <span class="badge badge-warning">场景 D</span>
                         <h4>多节点生产 → 多机集群</h4>
-                        <p>先部署控制节点，再用 <code>install-compute.sh</code> 添加计算节点，横向扩容沙箱算力。</p>
+                        <p>先部署控制节点，再用 <code>install-compute.sh</code> 添加计算节点，横向扩容沙箱算力，并由 CubeOps 管理节点上下线。</p>
+                    </div>
+                    <div class="decision-card">
+                        <span class="badge badge-primary">场景 E</span>
+                        <h4>全都在 K8s 里 → 全 K8s</h4>
+                        <p>控制面与计算面全部跑在 Kubernetes，用 Helm 管理。适合已有标准 K8s 集群、能接受特权 Pod 的场景，详见第 03 章。</p>
+                    </div>
+                    <div class="decision-card">
+                        <span class="badge badge-teal">场景 F</span>
+                        <h4>生产推荐 → 混合部署</h4>
+                        <p>控制面放 K8s 获取 HA、自愈与 Ingress；数据面用 K8s 外的物理机 / 虚拟机跑 Cubelet，避免特权 Pod、CNI 与 Pod Security 冲突。详见第 7 节。</p>
                     </div>
                 </div>
 
                 <div class="flow-diagram">
                     <div class="flow-step"><b>① 看虚拟化</b>：执行 <code>ls -la /dev/kvm</code>，确认宿主机能否直接提供 KVM 设备。</div>
                     <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>② 无 /dev/kvm</b>（云服务器屏蔽嵌套虚拟化）→ 走 <b>PVM 部署</b>：装 PVM 内核后由 PVM 提供 KVM。</div>
+                    <div class="flow-step"><b>② 无 /dev/kvm</b>（普通云服务器屏蔽嵌套虚拟化）→ 走 <b>PVM 部署</b>：装 PVM 内核后由 PVM 提供 KVM。</div>
                     <div class="flow-arrow">↓</div>
-                    <div class="flow-step"><b>③ 有 KVM</b>（物理机 / 裸金属 / 已开嵌套虚拟化）→ <b>裸金属一键部署</b> 即可。</div>
+                    <div class="flow-step"><b>③ 有 KVM</b>（物理机 / 裸金属）→ <b>裸金属一键部署</b> 即可；云服务器嵌套虚拟化不作为生产保证。</div>
                     <div class="flow-arrow">↓</div>
                     <div class="flow-step"><b>④ 需要改源码或定制组件</b> → 从源码构建发布包，走 <b>本地构建部署</b>。</div>
                     <div class="flow-arrow">↓</div>
                     <div class="flow-step"><b>⑤ 需要横向扩容 / 生产多机</b> → 先起控制节点，再用 <code>install-compute.sh</code> 加计算节点，走 <b>多机集群部署</b>。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>⑥ 控制面要 HA / 已有 K8s</b> → 全 K8s 走第 03 章；生产优先 <b>K8s 控制面 + K8s 外数据面</b> 的混合部署。</div>
                 </div>
 
                 <div class="note">
-                    <strong>三种基础方式可以叠加。</strong>PVM 只是「让普通云主机具备 KVM 能力」，一旦 <code>/dev/kvm</code> 可用，后续安装、模板、SDK 流程与标准部署完全一致；多机集群的控制节点也可以是 PVM 或裸金属节点。因此决策树是「先定 KVM，再定规模」。
+                    <strong>这些方式可以叠加。</strong>PVM 只是「让普通云主机具备 KVM 能力」，一旦 <code>/dev/kvm</code> 可用，后续安装、模板、SDK 流程与标准部署完全一致；多机集群的控制节点也可以是 PVM 或裸金属节点。混合部署则是「控制面用 Helm、数据面用 systemd 一键包」，两端靠 CubeMaster <code>8089</code> 与 CubeOps <code>3010</code> 对接。
                 </div>
                 <div class="warning">
-                    <strong>生产环境先做网络加固。</strong>四个官方页面都强调：在把服务暴露到不可信网络之前，请先阅读「网络加固」指南完成安全加固。
+                    <strong>生产环境先做网络加固。</strong>在把服务暴露到不可信网络之前，请先阅读「网络加固」指南完成安全加固。
+                </div>
+                <div class="danger">
+                    <strong>腾讯云 Terraform 部署器已弃用。</strong>该部署器在 v0.9.0 标记弃用，计划在 v1.0.0 移除，不再作为并列部署路线；云上与离线部署的替代方案见第 04 章。
                 </div>
             </section>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="compare">
-                <h2><span class="section-num">2</span>四种方式横向对比</h2>
-                <p>先用一张表把「适用场景、前置条件、复杂度、是否支持 PVM、典型命令、优缺点」对齐，再逐节展开。</p>
+                <h2><span class="section-num">2</span>六种方式横向对比</h2>
+                <p>先用一张表把「适用场景、前置条件、复杂度、数据面位置、优缺点」对齐，再逐节展开。K8s 与混合部署的完整操作分别在第 03 章与本页第 7 节。</p>
 
                 <div class="table-wrap">
                     <table class="comparison-table">
@@ -178,8 +194,7 @@
                                 <th>适用场景</th>
                                 <th>前置条件</th>
                                 <th>架构复杂度</th>
-                                <th>支持 PVM</th>
-                                <th>典型命令</th>
+                                <th>数据面位置</th>
                                 <th>优缺点</th>
                             </tr>
                         </thead>
@@ -189,8 +204,7 @@
                                 <td>云服务器 <code>/dev/kvm</code> 不可用</td>
                                 <td>x86_64、root、内存 ≥ 8 GB，<strong>无需 /dev/kvm</strong></td>
                                 <td>中（多装一个宿主机内核）</td>
-                                <td><span class="check">✅ 原生</span></td>
-                                <td><code>… | CUBE_PVM_ENABLE=1 MIRROR=cn bash</code></td>
+                                <td>本机计算节点</td>
                                 <td>普通云主机即可跑 MicroVM；需重启换内核</td>
                             </tr>
                             <tr>
@@ -198,34 +212,51 @@
                                 <td>有 KVM 的物理机 / 裸金属</td>
                                 <td><code>/dev/kvm</code> 可读写、Docker、内存 ≥ 8 GB、磁盘 ≥ 50 GB</td>
                                 <td>低（一条命令）</td>
-                                <td><span class="cross">❌ 不需要</span></td>
-                                <td><code>… | MIRROR=cn bash</code></td>
-                                <td>最省事；依赖现成 KVM（ARM64 需手动装包）</td>
+                                <td>本机计算节点</td>
+                                <td>最省事；ARM64 需手动装包，云服务器嵌套虚拟化不作生产保证</td>
                             </tr>
                             <tr>
                                 <td><strong>本地构建</strong></td>
                                 <td>评估体验、开发测试、改源码</td>
                                 <td>构建机 Docker + make；目标机 KVM + Docker + root</td>
                                 <td>高（编译 + 打包 + 部署）</td>
-                                <td><span class="check">✅ 可带 PVM guest 内核</span></td>
-                                <td><code>./deploy/one-click/build-release-bundle-builder.sh</code></td>
+                                <td>本机计算节点</td>
                                 <td>完全可控可定制；构建链长、产物大</td>
                             </tr>
                             <tr>
                                 <td><strong>多机集群</strong></td>
                                 <td>生产、横向扩容</td>
                                 <td>控制节点 + 每台计算节点同构；全集群时间同步；3010 端口连通</td>
-                                <td>最高（控制面 + 数据面）</td>
-                                <td><span class="check">✅ 各节点均可 PVM</span></td>
-                                <td><code>sudo ./install-compute.sh</code></td>
-                                <td>可扩展、支持调度；运维复杂度高</td>
+                                <td>高（控制面 + 数据面）</td>
+                                <td>控制节点 + 多台计算节点</td>
+                                <td>可扩展、支持调度与故障下线；运维复杂度高</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Kubernetes</strong></td>
+                                <td>已有标准 K8s、接受特权 Pod</td>
+                                <td>K8s ≥ 1.24、Helm ≥ 3.10，计算节点具备 KVM；详见第 03 章</td>
+                                <td>高（Chart + 原生工作负载）</td>
+                                <td>K8s 内 <code>cube-node</code> StatefulSet</td>
+                                <td>Helm 管理、HA 与自愈成熟；特权 Pod、CNI、Pod Security 可能冲突</td>
+                            </tr>
+                            <tr>
+                                <td><strong>混合部署</strong></td>
+                                <td>生产推荐；K8s 与物理机并存</td>
+                                <td>K8s ≥ 1.24、Helm ≥ 3.10；K8s 外物理机 / 虚拟机具备 KVM 或 PVM；版本对齐</td>
+                                <td>中高（两套栈）</td>
+                                <td>K8s 外的物理机 / 虚拟机</td>
+                                <td>保留控制面 HA / 自愈 / Ingress，避开特权 Pod 与 CNI 冲突；需对齐版本与网络</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="tip">
-                    <strong>一句话记忆：</strong>PVM 解决「有没有 KVM」，本地构建解决「要不要定制」，多机集群解决「够不够大」。裸金属一键则是「KVM 现成」时的最短路径。
+                    <strong>一句话记忆：</strong>PVM 解决「有没有 KVM」，本地构建解决「要不要定制」，多机集群解决「够不够大」，全 K8s 解决「是否全在集群里」，混合部署解决「既要 HA 又不想动数据面网络」。
+                </div>
+
+                <div class="info">
+                    <strong>新装默认与版本节奏：</strong>当前版本的一键与 Helm 新装默认多副本 HA 控制面与 CubeProxy、默认 S3 制品存储、默认开启 Cubestor；PVM 默认内核 <code>kernel-release-20261208-1</code>。v1.0.0 GA 计划在 2027 年 1 月上旬，升级前需处理已弃用的 Terraform 部署器与 CubeS3lvol 后端。
                 </div>
             </section>
 
@@ -281,7 +312,7 @@
                 </ul>
 
                 <h3>3.4 第一步：安装 PVM 宿主机内核</h3>
-                <p>到 Releases 页面（过滤 <code>kernel-release</code>）下载<strong>内核主包</strong>：RPM 系为 <code>kernel-*opencloudos9.cubesandbox.pvm.host*.x86_64.rpm</code>，DEB 系为 <code>linux-image-*opencloudos9.cubesandbox.pvm.host*_amd64.deb</code>。<code>kernel-headers-*</code>、<code>-dbg</code> 为可选包，无需下载。</p>
+                <p>到 Releases 页面（过滤 <code>kernel-release</code>）下载<strong>内核主包</strong>：RPM 系为 <code>kernel-*opencloudos9.cubesandbox.pvm.host*.x86_64.rpm</code>，DEB 系为 <code>linux-image-*opencloudos9.cubesandbox.pvm.host*_amd64.deb</code>。<code>kernel-headers-*</code>、<code>-dbg</code> 为可选包，无需下载。发布页当前最新为 <code>kernel-release-20261208-1</code>，请以发布页最新的 <code>kernel-release-*</code> 为准。</p>
 
                 <div class="table-wrap">
                     <table>
@@ -436,14 +467,14 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
             <!-- ============================================================ -->
             <section class="concept-section" id="bare-metal">
                 <h2><span class="section-num">4</span>裸金属 / 物理机部署</h2>
-                <p class="lead">适用于已有支持 KVM 的 x86_64 或 aarch64（ARM64）Linux 机器，<code>/dev/kvm</code> 可用，例如物理机、裸金属服务器，或已开启嵌套虚拟化的云服务器。普通云服务器（<code>/dev/kvm</code> 不可用）请改用 PVM。</p>
+                <p class="lead">适用于物理机 / 裸金属；云服务器需厂商暴露 <code>/dev/kvm</code>，嵌套虚拟化可用性视厂商与内核而定，不作为生产保证。<code>/dev/kvm</code> 可用的 x86_64 或 aarch64（ARM64）Linux 机器可直接一键安装；没有 <code>/dev/kvm</code> 的普通云服务器请改用 PVM。</p>
 
                 <h3>4.1 前置条件</h3>
                 <ul>
                     <li><strong>x86_64</strong> 或 <strong>aarch64</strong>（ARM64）架构的 Linux 机器</li>
                     <li><code>/dev/kvm</code> 存在且可读写（<code>ls -la /dev/kvm</code>）</li>
                     <li>有 <strong>root 权限</strong>（<code>sudo su root</code>）</li>
-                    <li><strong>Docker</strong> 已安装并正常运行</li>
+                    <li><strong>Docker</strong> 已安装并正常运行（生产建议使用非 Snap 包）</li>
                     <li>可访问互联网（下载发布包、拉取 Docker 镜像）</li>
                     <li>内存 ≥ 8 GB，磁盘空余 ≥ 50 GB</li>
                 </ul>
@@ -458,7 +489,7 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
 
                 <p class="code-label">ARM64（aarch64）——当前需手动下载发布包</p>
                 <div class="warning"><code>online-install.sh</code> 当前仅自动发现 x86_64 包，ARM64 自动检测与一键安装将后续补齐。目前请按以下手动步骤操作。</div>
-                <pre><code><span class="c"># 将 &lt;version&gt; 替换为你实际下载的版本（如 v0.5.0-rc3）</span>
+                <pre><code><span class="c"># 将 &lt;version&gt; 替换为你实际下载的版本（当前如 v0.9.0）</span>
 tar -xzf cube-sandbox-one-click-&lt;version&gt;-arm64.tar.gz
 cd cube-sandbox-one-click-&lt;version&gt;-arm64
 ./install.sh</code></pre>
@@ -559,7 +590,7 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
                             <tr><td>编译工具</td><td>—</td><td><code>make</code>（构建 builder 镜像）</td></tr>
                             <tr><td>打包工具</td><td><code>tar</code>、<code>ss</code>、<code>grep</code>、<code>sed</code>、<code>awk</code></td><td><code>tar</code>、<code>python3</code>、<code>truncate</code>、<code>ldd</code>、<code>mkfs.ext4</code></td></tr>
                             <tr><td>DNS 路由</td><td><code>systemd-resolved</code>（推荐）或 <code>NetworkManager + dnsmasq</code></td><td>—</td></tr>
-                            <tr><td>硬件</td><td colspan="2">物理机或裸金属（不支持嵌套虚拟化）；x86_64 或 aarch64；已启用 KVM（<code>ls /dev/kvm</code>）；推荐 8 核以上 CPU、16 GB 以上内存</td></tr>
+                            <tr><td>硬件</td><td colspan="2">物理机 / 裸金属；云服务器需厂商暴露 <code>/dev/kvm</code>，嵌套虚拟化可用性视厂商与内核而定，不作为生产保证；x86_64 或 aarch64；已启用 KVM（<code>ls /dev/kvm</code>）；推荐 8 核以上 CPU、16 GB 以上内存</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -569,14 +600,14 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
                 </div>
 
                 <h3>5.2 第一步：构建部署包（在构建机执行）</h3>
-                <p><strong>1.1 准备内核文件</strong>——下载预编译内核或自行编译，放到 <code>deploy/one-click/assets/kernel-artifacts/</code>：</p>
+                <p><strong>1.1 准备内核文件</strong>——下载预编译内核或自行编译，放到 <code>deploy/one-click/assets/kernel-artifacts/</code>。内核版本以发布页最新为准，当前为 <code>kernel-release-20261208-1</code>：</p>
                 <pre><code><span class="c"># 普通（裸金属/KVM）guest 内核 —— 按目标架构选择（aarch64 用 vmlinux-arm64）</span>
 wget -O deploy/one-click/assets/kernel-artifacts/vmlinux \
-  "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-260812-1/vmlinux-amd64"
+  "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-20261208-1/vmlinux-amd64"
 
 <span class="c"># 若目标主机以 PVM 方式部署，另需下载 PVM guest 内核</span>
 wget -O deploy/one-click/assets/kernel-artifacts/vmlinux-pvm \
-  "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-260812-1/vmlinux-pvm-amd64"</code></pre>
+  "https://cnb.cool/CubeSandbox/CubeSandbox/-/releases/download/kernel-release-20261208-1/vmlinux-pvm-amd64"</code></pre>
                 <div class="warning"><code>vmlinux</code> 是通用名称：x86_64 上是原始 ELF <code>vmlinux</code>；aarch64 上应为 <code>make arch/arm64/boot/Image</code> 产出的 PE/COFF boot Image（发布资产 <code>vmlinux-arm64</code> 即以此历史名发布）。原始 ELF <code>vmlinux</code> 无法在 aarch64 启动。可用仓库辅助目标生成正确镜像：<code>make guest-kernel KERNEL_SRC=/path/to/linux KERNEL_TARGET_ARCH=aarch64</code>。</div>
 
                 <p><strong>1.2 执行构建</strong>：</p>
@@ -684,7 +715,7 @@ sudo ./install.sh --mode=install</code></pre>
                         </thead>
                         <tbody>
                             <tr><td><code>Error: required command not found: docker</code></td><td>Docker 未安装或未运行：<code>sudo systemctl start docker &amp;&amp; sudo systemctl enable docker</code></td></tr>
-                            <tr><td><code>/dev/kvm</code> 不存在</td><td>确认是物理机且内核支持 KVM；<code>lsmod | grep kvm</code>，Intel 需 <code>kvm_intel</code>、AMD 需 <code>kvm_amd</code></td></tr>
+                            <tr><td><code>/dev/kvm</code> 不存在</td><td>确认宿主机内核支持 KVM 且设备已暴露（物理机 / 裸金属，或厂商开放嵌套虚拟化的云服务器）；<code>lsmod | grep kvm</code>，Intel 需 <code>kvm_intel</code>、AMD 需 <code>kvm_amd</code></td></tr>
                             <tr><td>DNS 路由失败</td><td>需 <code>systemd-resolved</code> 或 <code>NetworkManager + dnsmasq</code>；否则手动在 <code>/etc/hosts</code> 或 DNS 加 <code>*.cube.app</code> 指向 <code>CUBE_SANDBOX_NODE_IP</code></td></tr>
                             <tr><td>mkcert 异常</td><td>二进制已内置；也可提前把 <code>mkcert</code> 装到 PATH，或构建时用 <code>ONE_CLICK_MKCERT_BIN</code> 指定</td></tr>
                             <tr><td>MySQL/Redis 容器启动失败</td><td><code>docker logs cube-sandbox-mysql</code> / <code>docker logs cube-sandbox-redis</code>；常见为 3306/6379 端口冲突、磁盘不足、Docker 异常</td></tr>
@@ -696,7 +727,7 @@ sudo ./install.sh --mode=install</code></pre>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="multi-node">
-                <h2><span class="section-num">6</span>多机集群部署</h2>
+                <h2><span class="section-num">6</span>多机集群部署与故障恢复</h2>
                 <p class="lead">在单机部署基础上通过「添加计算节点」扩展为多机集群。计算节点只运行沙箱运行时组件（内置 network runtime 的 <code>Cubelet</code>、<code>CubeShim</code>），向控制面注册。前置条件：必须先按「本地构建部署」完成控制节点部署。</p>
 
                 <h3>6.1 组件拓扑</h3>
@@ -735,7 +766,7 @@ sudo ./install.sh --mode=install</code></pre>
 
                 <h3>6.2 前置条件</h3>
                 <ul>
-                    <li>每台计算节点需满足与控制节点相同的硬件/软件要求：物理机或裸金属（不支持嵌套虚拟化）、x86_64 或 aarch64、<strong>已启用 KVM</strong>（<code>ls /dev/kvm</code>）、Docker 已安装并运行</li>
+                    <li>每台计算节点需满足与控制节点相同的硬件/软件要求：物理机 / 裸金属；云服务器需厂商暴露 <code>/dev/kvm</code>，嵌套虚拟化可用性视厂商与内核而定，不作为生产保证；x86_64 或 aarch64、<strong>已启用 KVM</strong>（<code>ls /dev/kvm</code>）、Docker 已安装并运行</li>
                     <li>所有集群节点（控制节点 + 全部计算节点）均已启用<strong>时间同步</strong>（<code>chrony</code>、<code>ntpd</code>、<code>systemd-timesyncd</code>、PTP 等）</li>
                     <li>到控制节点的网络连通：默认需访问 <code>CubeOps</code> 的 <code>3010</code> 端口；使用内置 MinIO 时还需访问 <code>9000</code> 端口</li>
                 </ul>
@@ -817,7 +848,53 @@ curl http://127.0.0.1:3010/internal/v1/nodes</code></pre>
           - quota_mem_usage</code></pre>
                 <div class="note">默认配置 <code>priority_select_num: 1</code> 只决定「下一个沙箱落到哪个节点」，不会在多个高分节点间分散；小规模集群可从 <code>3</code> 起步并按节点数调整。<code>scheduler.least_select_name</code> 默认 <code>random</code>，通常无需显式设置。更新后按当前部署方式重启 CubeMaster 生效。</div>
 
-                <h3>6.8 从客户端连接集群（4 种方式）</h3>
+                <h3>6.8 资源超卖与 NUMA 亲和</h3>
+                <p>Cubelet 会按宿主机容量自动计算 cgroup 池与 TAP 设备池，不需要手工规划池大小。真正需要关注的是两个超卖系数与 NUMA 开关，它们都是 <strong>Cubelet 本地配置</strong>，改完重启 Cubelet 生效。</p>
+
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>配置</th><th>默认值</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>cpu_overcommit_factor</code></td><td><code>2.0</code></td><td>CPU 超卖系数，取值 <code>0</code> – <code>20</code>；<code>0</code> 表示使用默认值。</td></tr>
+                            <tr><td><code>mem_overcommit_factor</code></td><td><code>1.25</code></td><td>内存超卖系数，取值 <code>0</code> – <code>3</code>；<code>0</code> 表示使用默认值。</td></tr>
+                            <tr><td><code>enable_numa_affinity</code></td><td><code>false</code></td><td>默认关闭；对 NUMA 敏感的负载可开启，让沙箱尽量靠近本节点内存。</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="warning">
+                    <strong>超卖系数只对「未设限」的沙箱生效。</strong>创建沙箱时显式设置了 <code>mcpu_limit</code> / <code>mem_limit</code>，就以实际 limit 为准，不再套用超卖系数。调高系数前先确认业务能接受争抢，否则 CPU 或内存会被邻居挤爆。
+                </div>
+
+                <h3>6.9 节点故障与恢复</h3>
+                <p>计算节点通过 <code>CubeOps:3010</code> 注册并持续心跳；心跳 15 秒过期即被视为不健康。节点永久故障时，CubeSandbox <strong>不会自动跨机驱逐</strong>，必须人工确认后再下线，避免脑裂与双写。</p>
+
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>场景</th><th>系统行为</th><th>运维动作</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>节点短暂失联 / 原地重启</td><td>15 秒心跳超时后停止新调度；本地沙箱随节点重启中断</td><td>节点恢复后 Cubelet 自动拉起本地沙箱；<code>restartPolicy</code> 非 <code>Never</code> 的沙箱原地冷重启</td></tr>
+                            <tr><td>节点永久硬件故障</td><td>标记 <code>(down)</code>，但不自动迁移</td><td>确认断电 / 断网后 <code>mark-down</code>，再 <code>evacuate</code>；共享存储沙箱在健康节点冷启动重建</td></tr>
+                            <tr><td>节点 IP 变化</td><td>只要 <code>NodeID</code> 稳定，控制面与 CubeProxy 按 NodeID 动态解析最新 IP</td><td>无需清理存量沙箱路由；确认注册信息中的 HostIP 已更新</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <pre><code><span class="c"># 1) 永久故障：先把节点标记为 down</span>
+cubeopscli node mark-down &lt;failed-node-id&gt;
+
+<span class="c"># 2) 确认故障机已断电 / 断网，再预演与执行驱逐</span>
+cubeopscli node evacuate &lt;failed-node-id&gt; --dry-run
+cubeopscli node evacuate &lt;failed-node-id&gt; --confirm-host-down</code></pre>
+
+                <div class="danger">
+                    <strong>驱逐 ≠ 热迁移。</strong><code>evacuate</code> 只在健康节点<strong>冷启动重建</strong>：保留 sandbox ID，但<strong>不恢复内存</strong>，因此进程状态会丢失。只支持共享存储（<code>cubestor</code> / <code>jfs</code>）、<code>restartPolicy</code> 非 <code>Never</code>、且未挂载 host-mount 的运行中沙箱；本地 <code>xfs</code>、暂停态沙箱与 host-mount 沙箱会被跳过。未确认故障机断电就驱逐，有脑裂和双写损坏风险。
+                </div>
+
+                <h3>6.10 从客户端连接集群（4 种方式）</h3>
                 <p>客户端需要 CubeAPI 控制面地址，以及一条通过 CubeProxy 访问沙箱的数据面链路。按客户端类型选择最简方式：</p>
                 <div class="table-wrap">
                     <table class="comparison-table">
@@ -856,7 +933,7 @@ export E2B_API_KEY="&lt;your-api-key&gt;"</code></pre>
 export CUBE_API_SANDBOX_DOMAIN=cube.example.com</code></pre>
                 <div class="note">内置 CoreDNS 仅供本机解析 <code>*.cube.app</code>，主要用于本地体验；生产环境和多机共享环境应使用托管 DNS 或内网 DNS。<code>/etc/hosts</code> 不支持泛域名记录。没有 DNS 但必须用官方 E2B SDK 时，可用 E2B 开发 sidecar：配置 <code>CUBE_REMOTE_PROXY_BASE="https://&lt;CubeProxy节点IP&gt;:443"</code> 后 <code>python demo.py</code>，该地址必须指向 CubeProxy 而非 sidecar 自身监听地址。</div>
 
-                <h3>6.9 常用运维</h3>
+                <h3>6.11 常用运维</h3>
                 <pre><code><span class="c"># 停止计算节点服务（只停 cubelet，不影响控制面或其他计算节点）</span>
 sudo ./down.sh
 
@@ -868,7 +945,7 @@ sudo /usr/local/services/cubetoolbox/scripts/one-click/uninstall.sh
 sudo /usr/local/services/cubetoolbox/scripts/one-click/uninstall.sh check
 sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
 
-                <h3>6.10 故障排查</h3>
+                <h3>6.12 故障排查</h3>
                 <div class="table-wrap">
                     <table class="table-compact">
                         <thead>
@@ -884,11 +961,227 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
             </section>
 
             <!-- ============================================================ -->
-            <section class="concept-section" id="ports">
-                <h2><span class="section-num">7</span>端口与配置速查</h2>
-                <p>以下默认值来自一键部署，多数可在 <code>.env</code>（安装时）或 <code>build.env</code>（构建时）覆盖。以官方文档为准。</p>
+            <section class="concept-section" id="hybrid">
+                <h2><span class="section-num">7</span>混合部署：K8s 控制面 + K8s 外数据面</h2>
+                <p class="lead">混合部署是生产环境的推荐形态：<strong>控制面放 K8s</strong>，用 Helm 获得多副本 HA、自愈与 Ingress；<strong>数据面留在 K8s 外的物理机 / 虚拟机</strong>，用 systemd 安装 Cubelet，避免特权 Pod、CNI 与 Pod Security 的冲突。关键开关只有一个：<code>cubeNode.enabled: false</code>。</p>
 
-                <h3>7.1 端口速查</h3>
+                <h3>7.1 适用场景与取舍</h3>
+                <div class="table-wrap">
+                    <table class="comparison-table">
+                        <thead>
+                            <tr><th>形态</th><th>优势</th><th>代价 / 风险</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>全 K8s</strong></td><td>一套 Helm 管到底，计算面也用原生工作负载</td><td>计算面需要特权 Pod 与节点网络改造，容易与 CNI、Pod Security、节点安全策略冲突</td></tr>
+                            <tr><td><strong>纯物理机多机</strong></td><td>数据面简单直接，不依赖 K8s</td><td>控制面 HA、自愈、Ingress 与滚动升级都要自己搭</td></tr>
+                            <tr><td><strong>混合部署</strong></td><td>控制面保留 K8s 的 HA / 自愈 / Ingress；数据面不创建 K8s 侧 <code>cube-node</code> StatefulSet</td><td>两套栈需要对齐版本、网络与时钟，升级要逐台隔离排空</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>7.2 架构：控制面在 K8s，数据面在 K8s 外</h3>
+                <div class="arch-diagram">
+                    <div class="arch-label">K8s 集群 · 控制面（Helm 管理）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box control">cube-master<small>调度编排 · 8089</small></div>
+                        <div class="arch-box control">cube-ops<small>节点管理 · 3010</small></div>
+                        <div class="arch-box control">cube-api<small>E2B 兼容 · 3000</small></div>
+                        <div class="arch-box control">cube-templatecenter<small>模板构建分发</small></div>
+                    </div>
+                    <div class="arch-layer">
+                        <div class="arch-box network">cube-proxy<small>80 / 443 / 9090</small></div>
+                        <div class="arch-box obs">cube-webui<small>12088</small></div>
+                        <div class="arch-box obs">cubemastercli<small>运维 CLI</small></div>
+                        <div class="arch-box obs dashed">Prometheus / Loki / Grafana / OTel<small>可选观测栈</small></div>
+                    </div>
+                    <div class="arch-connector strong">↓ cube-master:8089 / cube-ops:3010（内网 LB 或 NodePort）</div>
+                    <div class="arch-label">K8s 外 · 数据面（systemd）</div>
+                    <div class="arch-layer">
+                        <div class="arch-box compute">Cubelet<small>节点代理</small></div>
+                        <div class="arch-box compute">CubeShim<small>进程生命周期</small></div>
+                        <div class="arch-box network">CubeEgress<small>L7 出口管控</small></div>
+                        <div class="arch-box obs">ops-agent<small>节点运维 · 8890</small></div>
+                    </div>
+                    <div class="arch-connector">↓ 拉起 MicroVM</div>
+                    <div class="arch-layer">
+                        <div class="arch-box primary">MicroVM<small>独立内核 · KVM / PVM</small></div>
+                    </div>
+                </div>
+
+                <p>数据面不经过 K8s 调度：每台计算节点用 systemd 安装并托管 <code>Cubelet</code>、<code>CubeShim</code>、<code>CubeEgress</code> 与 <code>ops-agent</code>，只向控制面的 CubeMaster 领取沙箱任务、向 CubeOps 上报心跳。</p>
+
+                <div class="info">
+                    <strong>为什么不创建 cube-node：</strong>设置 <code>cubeNode.enabled: false</code> 后，Chart 不会在 K8s 侧创建 <code>cube-node</code> StatefulSet。计算节点完全由 systemd 托管，天然绕开特权 Pod、CNI 与 Pod Security 的限制；控制面仍通过 CubeOps 注册与心跳管理这些节点。
+                </div>
+
+                <h3>7.3 前置条件与版本对齐</h3>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>角色</th><th>要求</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>K8s / Helm</td><td><code>K8s ≥ 1.24</code>、<code>Helm ≥ 3.10</code></td></tr>
+                            <tr><td>控制节点</td><td>1 台起；生产建议 ≥ 3 台，每台 <strong>4C8G</strong> 起</td></tr>
+                            <tr><td>控制节点标签</td><td>只打 <code>cube.tencent.com/cube-control=true</code>；<strong>不要</strong>打 <code>cube-node=true</code></td></tr>
+                            <tr><td>计算节点虚拟化</td><td>KVM，或 PVM（<strong>仅 x86_64</strong>，<code>CUBE_PVM_ENABLE=1</code>）</td></tr>
+                            <tr><td>计算节点规格</td><td>最低 <strong>4C8G</strong>；系统盘 ≥ <strong>50 GB</strong></td></tr>
+                            <tr><td>计算节点系统</td><td>内核 ≥ <strong>5.4</strong>；<code>/data/cubelet</code> 必须是 <strong>XFS</strong>；Docker 使用非 Snap 包；cgroup v2 的 cpu 控制器可用</td></tr>
+                            <tr><td>版本对齐</td><td>计算节点发布包版本<strong>必须与控制面 Chart 版本一致</strong>，否则注册或调度会异常</td></tr>
+                            <tr><td>时钟</td><td>所有节点时钟偏差必须<strong>远小于 15 秒</strong>（心跳 15 秒过期）</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>7.4 网络与端口</h3>
+                <p>混合部署最容易踩坑的是网络：Pod 与计算节点之间要能直连，沙箱网段不能与集群网段重叠。</p>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>链路 / 对象</th><th>要求</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Pod → 计算节点</td><td>能直连计算节点的 <code>CUBE_SANDBOX_NODE_IP</code></td></tr>
+                            <tr><td>计算节点 → 控制面</td><td>能访问 <code>cube-master:8089</code> 与 <code>cube-ops:3010</code></td></tr>
+                            <tr><td>沙箱网段</td><td>默认 <code>192.168.0.0/18</code>，<strong>不得与主机 / VPC / Pod / Service CIDR 重叠</strong></td></tr>
+                            <tr><td>时钟</td><td>偏差远小于 15 秒；否则心跳会被判过期，节点变不健康</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="table-wrap">
+                    <table class="cmd-table table-compact">
+                        <thead>
+                            <tr><th>端口</th><th>链路 / 组件</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>3000</code></td><td>客户端 → cube-api</td><td>E2B 兼容 REST API</td></tr>
+                            <tr><td><code>80</code> / <code>443</code> / <code>9090</code></td><td>客户端 → cube-proxy</td><td>HTTP / HTTPS / 明文 gRPC（HTTP/2）</td></tr>
+                            <tr><td><code>12088</code></td><td>客户端 → cube-webui</td><td>Web 控制台</td></tr>
+                            <tr><td><code>20000</code> – <code>29999</code></td><td>cube-proxy → 计算节点</td><td>沙箱数据面端口段</td></tr>
+                            <tr><td><code>9999</code></td><td>控制面 → Cubelet</td><td>节点代理接口</td></tr>
+                            <tr><td><code>8890</code></td><td>控制面 → ops-agent</td><td>节点运维接口</td></tr>
+                            <tr><td><code>8089</code> / <code>3010</code></td><td>计算节点 → 控制面</td><td>CubeMaster / CubeOps；建议经内网 LB 或 NodePort 暴露</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>7.5 步骤一：准备 K8s 控制面并安装 Helm Chart</h3>
+                <p>控制节点只打控制面标签，避免被计算面工作负载选中：</p>
+                <pre><code><span class="c"># 控制节点：只打 cube-control，不要打 cube-node</span>
+kubectl label node &lt;control-node&gt; cube.tencent.com/cube-control=true
+
+<span class="c"># 确认没有误打 cube-node=true</span>
+kubectl get nodes --show-labels | grep cube-node</code></pre>
+
+                <p>在 <code>runtime-values.yaml</code> 中至少落实以下配置：</p>
+                <div class="table-wrap">
+                    <table class="table-compact">
+                        <thead>
+                            <tr><th>配置项</th><th>取值</th><th>目的</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>cubeNode.enabled</code></td><td><code>false</code></td><td>不在 K8s 侧创建 <code>cube-node</code> StatefulSet</td></tr>
+                            <tr><td>MySQL / PostgreSQL</td><td>外部高可用实例</td><td>控制面元数据库，不随 Chart 生命周期</td></tr>
+                            <tr><td>Redis</td><td>外部高可用实例</td><td>节点注册、路由与共享状态</td></tr>
+                            <tr><td>S3 / COS</td><td>外部对象存储</td><td>默认制品存储与模板 / 快照共享层</td></tr>
+                            <tr><td>控制面副本数</td><td>多副本</td><td>cube-master / cube-api / cube-ops 等无状态组件 HA</td></tr>
+                            <tr><td>cube-proxy 副本数</td><td>多副本</td><td>数据面入口 HA</td></tr>
+                            <tr><td>8089 / 3010 暴露</td><td>内网 LB 或 NodePort</td><td>供 K8s 外的计算节点访问 CubeMaster / CubeOps</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <pre><code><span class="c"># runtime-values.yaml（节选）</span>
+<span class="c"># 关键：不在 K8s 侧创建 cube-node StatefulSet</span>
+cubeNode:
+  enabled: false
+
+<span class="c"># 外部依赖：MySQL / PostgreSQL、Redis、S3 / COS 均使用外部高可用实例</span>
+<span class="c"># 控制面与 CubeProxy 使用多副本</span>
+<span class="c"># 8089 / 3010 通过内网 LB 或 NodePort 暴露给 K8s 外的计算节点</span></code></pre>
+
+                <pre><code>helm upgrade --install cube ./deploy/kubernetes/chart \
+  -n cube-system --create-namespace \
+  -f runtime-values.yaml \
+  --wait --timeout 90m</code></pre>
+
+                <div class="note">Chart 同时部署 <code>cube-master</code>、<code>cube-templatecenter</code>、<code>cube-api</code>、<code>cube-ops</code>、<code>cube-proxy</code>、<code>cube-webui</code> 与 <code>cubemastercli</code>；Prometheus / Loki / Grafana / OTel 为可选观测组件。安装完成后先确认 <code>cube-master</code>、<code>cube-ops</code> 的 Service 已就绪，再做计算节点。</div>
+
+                <h3>7.6 步骤二：安装并验收 K8s 外计算节点</h3>
+                <p>计算节点使用与控制面 Chart <strong>同版本</strong>的发布包。PVM 节点需先按第 3 节安装 PVM 宿主机内核并重启。</p>
+                <pre><code><span class="c"># 1) 解压与控制面 Chart 版本一致的发布包</span>
+tar -xzf cube-sandbox-one-click-&lt;version&gt;.tar.gz
+cd cube-sandbox-one-click-&lt;version&gt;
+
+<span class="c"># 2) 配置 .env</span>
+cat &gt; .env &lt;&lt;'EOF'
+ONE_CLICK_DEPLOY_ROLE=compute
+CUBE_SANDBOX_NODE_IP=&lt;当前节点IP&gt;
+ONE_CLICK_CONTROL_PLANE_CUBEMASTER_ADDR=&lt;cube-master地址&gt;:8089
+ONE_CLICK_CONTROL_PLANE_CUBEOPS_ADDR=&lt;cube-ops地址&gt;:3010
+# PVM 节点才需要；KVM 节点留空或 0
+CUBE_PVM_ENABLE=1
+# 默认 192.168.0.0/18；与主机 / VPC / Pod / Service CIDR 冲突时再改
+CUBE_SANDBOX_NETWORK_CIDR=192.168.0.0/18
+EOF
+
+<span class="c"># 3) 安装并注册到控制面</span>
+sudo ./install-compute.sh</code></pre>
+
+                <pre><code><span class="c"># 4) 在控制面验收节点</span>
+kubectl -n cube-system exec -it deploy/cube-cubemastercli -- \
+  cubeopscli node list
+
+<span class="c"># 计算节点本地健康检查</span>
+sudo ./smoke.sh</code></pre>
+
+                <div class="warning">
+                    <strong>版本必须一致：</strong>计算节点的发布包版本与控制面 Chart 不一致时，先升级或回退到同一版本再注册。PVM 只支持 x86_64；ARM64 计算节点必须使用原生 KVM。
+                </div>
+
+                <h3>7.7 升级：隔离、排空与回填</h3>
+                <p>计算节点<strong>没有活跃沙箱</strong>时，可以直接重跑 <code>install-compute.sh --mode=upgrade --yes</code>；有活跃沙箱时必须先隔离并等待排空，避免升级打断业务。</p>
+
+                <div class="flow-diagram">
+                    <div class="flow-step"><b>① 隔离</b>：<code>cubeopscli node isolate &lt;node-id&gt;</code>，停止新调度到该节点。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>② 排空</b>：等待至少 <strong>60 秒</strong>，确认存量沙箱已排空。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>③ 升级</b>：<code>sudo ./install-compute.sh --mode=upgrade --yes</code></div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>④ 冒烟</b>：<code>sudo ./smoke.sh</code> 通过。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>⑤ 回填模板</b>：执行 <code>tpl redo</code>，让模板重新分发到该节点。</div>
+                    <div class="flow-arrow">↓</div>
+                    <div class="flow-step"><b>⑥ 取消隔离</b>：<code>cubeopscli node unisolate &lt;node-id&gt;</code>，恢复调度。</div>
+                </div>
+
+                <pre><code><span class="c"># 节点无活跃沙箱时，可直接升级</span>
+sudo ./install-compute.sh --mode=upgrade --yes
+
+<span class="c"># 有活跃沙箱时：隔离 → 等待 ≥60 秒 → 升级 → 冒烟 → tpl redo → 取消隔离</span>
+cubeopscli node isolate &lt;node-id&gt;
+sleep 60
+sudo ./install-compute.sh --mode=upgrade --yes
+sudo ./smoke.sh
+cubemastercli tpl redo --template-id &lt;template-id&gt; --node &lt;node-id&gt;
+cubeopscli node unisolate &lt;node-id&gt;</code></pre>
+
+                <div class="tip">
+                    <strong>执行位置：</strong><code>install-compute.sh</code> / <code>smoke.sh</code> 在计算节点执行；<code>cubeopscli</code> 与 <code>cubemastercli</code> 在能访问 CubeOps <code>:3010</code> / CubeMaster <code>:8089</code> 的控制面或跳板机执行（K8s 内可用 <code>cubemastercli</code> Pod）。
+                </div>
+
+                <div class="tip">
+                    <strong>升级顺序：</strong>先完成控制面 Chart 升级，再逐台升级计算节点，最终所有节点与控制面版本一致。每台计算节点升级前都要确认已隔离且排空，升级后用 <code>cubeopscli node list</code> 确认节点重新健康。
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <section class="concept-section" id="ports">
+                <h2><span class="section-num">8</span>端口与配置速查</h2>
+                <p>以下默认值来自一键部署与 Helm Chart，多数可在 <code>.env</code>（安装时）、<code>build.env</code>（构建时）或 <code>runtime-values.yaml</code>（K8s / 混合部署）覆盖。以官方文档为准。</p>
+
+                <h3>8.1 端口速查</h3>
                 <div class="table-wrap">
                     <table class="cmd-table">
                         <thead>
@@ -900,6 +1193,10 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
                             <tr><td><code>3010</code></td><td>CubeOps 节点注册 API</td><td><code>/internal/v1/nodes</code>、<code>/internal/v1/node-agent</code></td></tr>
                             <tr><td><code>80</code> / <code>443</code></td><td>CubeProxy HTTP / HTTPS</td><td><code>CUBE_PROXY_HTTP_PORT=80</code>、<code>CUBE_PROXY_HTTPS_PORT=443</code></td></tr>
                             <tr><td><code>9090</code></td><td>CubeProxy 明文 gRPC（HTTP/2）</td><td><code>CUBE_PROXY_GRPC_PORT=9090</code></td></tr>
+                            <tr><td><code>12088</code></td><td>cube-webui Web 控制台</td><td>K8s / 混合部署中经 Service 或 Ingress 暴露</td></tr>
+                            <tr><td><code>20000</code> – <code>29999</code></td><td>CubeProxy → 计算节点数据面</td><td>沙箱端口段；混合部署需放行</td></tr>
+                            <tr><td><code>9999</code></td><td>Cubelet 节点代理</td><td>混合部署中控制面访问 K8s 外计算节点</td></tr>
+                            <tr><td><code>8890</code></td><td>ops-agent 节点运维</td><td>混合部署中控制面访问 K8s 外计算节点</td></tr>
                             <tr><td><code>9091</code></td><td>CubeEgress 本机 admin API（策略推送）</td><td><code>CUBE_EGRESS_ADMIN_PORT=9091</code></td></tr>
                             <tr><td><code>3306</code></td><td>MySQL</td><td><code>CUBE_SANDBOX_MYSQL_PORT=3306</code></td></tr>
                             <tr><td><code>6379</code></td><td>Redis</td><td><code>CUBE_SANDBOX_REDIS_PORT=6379</code></td></tr>
@@ -911,13 +1208,17 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
                     </table>
                 </div>
 
-                <h3>7.2 关键配置速查</h3>
+                <h3>8.2 关键配置速查</h3>
                 <div class="table-wrap">
                     <table>
                         <thead>
                             <tr><th>变量</th><th>默认值</th><th>说明</th></tr>
                         </thead>
                         <tbody>
+                            <tr><td><code>cubeNode.enabled</code></td><td>全 K8s 为 <code>true</code>；混合部署为 <code>false</code></td><td>Helm values；混合部署设为 <code>false</code>，不在 K8s 侧创建 cube-node</td></tr>
+                            <tr><td><code>cpu_overcommit_factor</code></td><td><code>2.0</code></td><td>Cubelet 本地配置，<code>0</code> – <code>20</code>，<code>0</code> 用默认；仅对未设 <code>mcpu_limit</code> 的沙箱生效</td></tr>
+                            <tr><td><code>mem_overcommit_factor</code></td><td><code>1.25</code></td><td>Cubelet 本地配置，<code>0</code> – <code>3</code>，<code>0</code> 用默认；仅对未设 <code>mem_limit</code> 的沙箱生效</td></tr>
+                            <tr><td><code>enable_numa_affinity</code></td><td><code>false</code></td><td>Cubelet 本地配置；默认关闭，NUMA 敏感负载可开启</td></tr>
                             <tr><td><code>CUBE_PVM_ENABLE</code></td><td><code>0</code></td><td>PVM 部署时设为 <code>1</code>，用 PVM guest 内核覆盖 <code>vmlinux</code></td></tr>
                             <tr><td><code>ONE_CLICK_DEPLOY_ROLE</code></td><td><code>control</code></td><td>计算节点设为 <code>compute</code></td></tr>
                             <tr><td><code>CUBE_SANDBOX_NODE_IP</code></td><td>自动从 <code>eth0</code> 探测</td><td>节点主网卡 IP</td></tr>
@@ -936,9 +1237,9 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
 
             <!-- ============================================================ -->
             <section class="concept-section" id="pitfalls">
-                <h2><span class="section-num">8</span>易错点、记忆卡片与自测</h2>
+                <h2><span class="section-num">9</span>易错点、记忆卡片与自测</h2>
 
-                <h3>8.1 易错点 / 最佳实践</h3>
+                <h3>9.1 易错点 / 最佳实践</h3>
                 <div class="danger">
                     <strong>① .env 覆盖 CUBE_PVM_ENABLE。</strong>先 <code>cp env.example .env</code> 再 <code>CUBE_PVM_ENABLE=1 ./install.sh</code> 会被 <code>.env</code> 里的 <code>0</code> 覆盖，务必先 <code>sed</code> 改 <code>.env</code> 或用在线安装脚本。
                 </div>
@@ -957,18 +1258,33 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
                 <div class="note">
                     <strong>⑥ 多机默认只打分不分散。</strong><code>priority_select_num</code> 默认 <code>1</code>，只在单个节点上决策；多机集群建议设为 <code>3</code> 并随规模调整。
                 </div>
+                <div class="danger">
+                    <strong>⑦ 混合部署别漏了 <code>cubeNode.enabled: false</code>。</strong>忘记关闭会在 K8s 侧创建 <code>cube-node</code> StatefulSet，重新引入特权 Pod、CNI 与 Pod Security 冲突。控制节点只打 <code>cube.tencent.com/cube-control=true</code>，<strong>不要</strong>打 <code>cube-node=true</code>。
+                </div>
+                <div class="warning">
+                    <strong>⑧ 混合部署必须对齐版本与网络。</strong>计算节点发布包版本要与控制面 Chart 一致；沙箱默认 <code>192.168.0.0/18</code> 不得与主机 / VPC / Pod / Service CIDR 重叠；时钟偏差要远小于 15 秒。
+                </div>
+                <div class="danger">
+                    <strong>⑨ 节点永久故障不要直接删。</strong>先确认断电 / 断网，再 <code>mark-down</code> + <code>evacuate</code>。驱逐是冷启动重建，不恢复内存，且只支持共享存储、<code>restartPolicy</code> 非 <code>Never</code>、无 host-mount 的运行中沙箱。
+                </div>
+                <div class="tip">
+                    <strong>⑩ 超卖系数只影响未设限的沙箱。</strong><code>cpu_overcommit_factor</code> 默认 <code>2.0</code>、<code>mem_overcommit_factor</code> 默认 <code>1.25</code>；显式设置了 <code>mcpu_limit</code> / <code>mem_limit</code> 就以 limit 为准。<code>enable_numa_affinity</code> 默认关闭。</div>
 
-                <h3>8.2 记忆卡片</h3>
+                <h3>9.2 记忆卡片</h3>
                 <div class="memory-grid">
-                    <div class="memory-card"><b>一句话</b>没有 /dev/kvm 选 PVM，有 KVM 选裸金属，改源码选本地构建，要扩容选多机。</div>
-                    <div class="memory-card"><b>PVM 两个动作</b>装 PVM 宿主机内核 + 重启；安装时传 <code>CUBE_PVM_ENABLE=1</code>。</div>
+                    <div class="memory-card"><b>一句话</b>没有 /dev/kvm 选 PVM，有 KVM 选裸金属，改源码选本地构建，要扩容选多机，生产优先全 K8s 或混合部署。</div>
+                    <div class="memory-card"><b>PVM 两个动作</b>装 PVM 宿主机内核 + 重启；安装时传 <code>CUBE_PVM_ENABLE=1</code>；仅 x86_64。</div>
                     <div class="memory-card"><b>PVM 验证三连</b><code>uname -r</code> 含 pvm.host → <code>modprobe kvm_pvm</code> → <code>ls -la /dev/kvm</code>。</div>
                     <div class="memory-card"><b>构建三产物</b>发布包 tar.gz、Guest 镜像 <code>cube-guest-image-cpu.img</code>、内核包 <code>cube-kernel-scf.zip</code>。</div>
                     <div class="memory-card"><b>集群两角色</b>控制节点跑全套 + 自身也算计算节点；计算节点只跑 Cubelet + CubeShim，向 3010 注册。</div>
+                    <div class="memory-card"><b>混合部署</b>控制面 Helm 进 K8s，数据面 systemd 留在 K8s 外；<code>cubeNode.enabled: false</code>，控制节点只打 <code>cube-control</code>。</div>
+                    <div class="memory-card"><b>混合网络</b>Pod 直连 <code>CUBE_SANDBOX_NODE_IP</code>；计算节点访问 <code>8089</code> / <code>3010</code>；沙箱网段默认 <code>192.168.0.0/18</code> 不得重叠。</div>
+                    <div class="memory-card"><b>故障恢复</b>永久故障先 <code>mark-down</code>、确认断电断网再 <code>evacuate</code>；健康节点冷重建，保留 ID、不恢复内存。</div>
+                    <div class="memory-card"><b>超卖与 NUMA</b>CPU 2.0 / 内存 1.25，仅未设 limit 时生效；<code>enable_numa_affinity</code> 默认关闭。</div>
                     <div class="memory-card"><b>四接入方式</b>SDK 直连、路径模式、header 模式、泛域名 DNS（无 DNS 用 sidecar）。</div>
                 </div>
 
-                <h3>8.3 自测</h3>
+                <h3>9.3 自测</h3>
                 <div class="quiz">
                     <h4>自测（点击展开答案）</h4>
                     <details>
@@ -982,6 +1298,14 @@ sudo rm -rf /usr/local/services/cubetoolbox</code></pre>
                     <details>
                         <summary>Q3：客户端要访问集群里的沙箱，四种方式分别适合什么场景？各是否需要泛域名 DNS？</summary>
                         <p>① CubeSandbox SDK 直连 + <code>CUBE_PROXY_NODE_IP</code>：Python/Go/Node.js SDK，无需 DNS；② 路径模式 <code>/sandbox/&lt;id&gt;/&lt;port&gt;/&lt;path&gt;</code>：curl、后端服务、通用 HTTP 客户端，无需 DNS，支持 WebSocket 但不适合根绝对路径的 SPA；③ header 模式 <code>E2b-Sandbox-Id</code>：固定地址下用官方 E2B SDK，无需 DNS；④ 泛域名 DNS <code>&lt;port&gt;-&lt;id&gt;.&lt;domain&gt;</code>：生产、浏览器、SPA，需要泛域名 A 记录（无 DNS 时用 E2B 开发 sidecar）。</p>
+                    </details>
+                    <details>
+                        <summary>Q4：混合部署为什么必须设 <code>cubeNode.enabled: false</code>？控制节点应该打什么标签？</summary>
+                        <p>设为 <code>false</code> 后 Chart 不会在 K8s 侧创建 <code>cube-node</code> StatefulSet，计算面完全由 K8s 外的 systemd 托管，从而避开特权 Pod、CNI 与 Pod Security 冲突。控制节点只打 <code>cube.tencent.com/cube-control=true</code>，绝不能打 <code>cube-node=true</code>；计算节点发布包版本还要与控制面 Chart 一致。</p>
+                    </details>
+                    <details>
+                        <summary>Q5：节点永久故障后，正确的恢复顺序是什么？<code>evacuate</code> 能恢复内存吗？</summary>
+                        <p>先 <code>cubeopscli node mark-down &lt;node-id&gt;</code>，确认故障机已断电 / 断网，再用 <code>node evacuate --confirm-host-down</code>。驱逐只在健康节点冷启动重建：保留 sandbox ID，但不恢复内存；仅支持共享存储（cubestor / jfs）、<code>restartPolicy</code> 非 <code>Never</code>、无 host-mount 的运行中沙箱。原地重启则不同，Cubelet 会自动拉起本地沙箱。</p>
                     </details>
                 </div>
             </section>
